@@ -1,5 +1,7 @@
 #include "stm32l476xx.h"
 
+//komentarz do testu
+
 
 int main(void)
 {
