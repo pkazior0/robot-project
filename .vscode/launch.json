@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug STM32L476 (OpenOCD)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "openocd",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/build/robot.elf",
+      "device": "STM32L476RG",
+      "configFiles": ["interface/stlink.cfg", "target/stm32l4x.cfg"],
+      "svdFile": "${workspaceFolder}/STM32_drivers/STM32L476.svd",
+      "gdbPath": "${env:HOME}/.local/share/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin/arm-none-eabi-gdb",
+      "runToEntryPoint": "main",
+      "preLaunchTask": "build"
+    }
+  ]
+}

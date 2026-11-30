@@ -1,0 +1,62 @@
+TARGET = robot
+BUILD_DIR = build
+
+CC = arm-none-eabi-gcc
+OBJCOPY = arm-none-eabi-objcopy
+SIZE = arm-none-eabi-size
+FLASH_TOOL = st-flash
+
+MCU_FLAGS = -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb
+
+INCLUDES = -I STM32_drivers/CMSIS/Include \
+		   -I STM32_drivers/CMSIS/Device/ST/STM32L4xx/Include
+
+C_DEFS = -DSTM32L476xx
+
+
+CFLAGS = $(MCU_FLAGS) $(C_DEFS) -Og -Wall -Wextra -g -ffunction-sections -fdata-sections $(INCLUDES)
+ASFLAGS = $(MCU_FLAGS) -g $(INCLUDES)
+LDFLAGS = $(MCU_FLAGS) -T STM32_drivers/STM32L476xx_FLASH.ld -specs=nano.specs -specs=nosys.specs \
+          -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map
+
+SRCS_C = src/main.c
+         
+
+SRCS_CDRIVE = STM32_drivers/system_stm32l4xx.c \
+		 	  STM32_drivers/syscalls.c
+
+
+SRCS_S = STM32_drivers/startup_stm32l476xx.s
+
+OBJS = $(patsubst src/%.c,$(BUILD_DIR)/src/%.o,$(SRCS_C)) \
+	   $(patsubst STM32_drivers/%.c,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_CDRIVE)) \
+       $(patsubst STM32_drivers/%.s,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_S))
+
+.PHONY: all flash clean
+
+all: $(BUILD_DIR)/$(TARGET).bin
+
+$(BUILD_DIR)/src/%.o: src/%.c
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/STM32_drivers/%.o: STM32_drivers/%.c
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@	
+
+$(BUILD_DIR)/STM32_drivers/%.o: STM32_drivers/%.s
+	mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/$(TARGET).elf: $(OBJS) STM32_drivers/STM32L476xx_FLASH.ld
+	$(CC) $(OBJS) $(LDFLAGS) -o $@
+	$(SIZE) $@
+
+$(BUILD_DIR)/$(TARGET).bin: $(BUILD_DIR)/$(TARGET).elf
+	$(OBJCOPY) -O binary $< $@
+
+flash: $(BUILD_DIR)/$(TARGET).bin
+	$(FLASH_TOOL) write $< 0x08000000
+
+clean:
+	rm -rf $(BUILD_DIR)
