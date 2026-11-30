@@ -65,7 +65,10 @@ clean:
 
 cppcheck:
 	@$(CPPCHECK) --quiet --enable=all --error-exitcode=1 --inline-suppr \
+	--suppress=checkersReport \
+	--suppress=unmatchedSuppression \
 	$(INCLUDES) \
 	$(C_DEFS) \
 	--suppress='*:STM32_drivers/CMSIS/*' \
 	$(SRCS_C)
+	@echo "Cppcheck completed successfully"
