@@ -1,0 +1,15 @@
+on: [push]
+jobs:
+  build_and_static_analysis:
+    runs-on: ubuntu-latest
+    container:
+      image: pkazior0/stm32l476rg:latest
+    env:
+      TOOLS_PATH: /home/ubuntu/dev/tools
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v3
+        with:
+          submodules: "true"
+      - run: make all
+      - run: make cppcheck
