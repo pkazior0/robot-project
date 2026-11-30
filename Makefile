@@ -13,6 +13,8 @@ INCLUDES = -I STM32_drivers/CMSIS/Include \
 
 C_DEFS = -DSTM32L476xx
 
+CPPCHECK = cppcheck
+
 
 CFLAGS = $(MCU_FLAGS) $(C_DEFS) -Og -Wall -Wextra -g -ffunction-sections -fdata-sections $(INCLUDES)
 ASFLAGS = $(MCU_FLAGS) -g $(INCLUDES)
@@ -60,3 +62,10 @@ flash: $(BUILD_DIR)/$(TARGET).bin
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+cppcheck:
+	@$(CPPCHECK) --quiet --enable=all --error-exitcode=1 --inline-suppr \
+	$(INCLUDES) \
+	$(C_DEFS) \
+	--suppress='*:STM32_drivers/CMSIS/*' \
+	$(SRCS_C)
