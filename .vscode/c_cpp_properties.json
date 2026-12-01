@@ -1,0 +1,19 @@
+{
+  "configurations": [
+    {
+      "name": "STM32L476",
+      "includePath": [
+        "${workspaceFolder}/src",
+        "${workspaceFolder}/STM32_drivers/CMSIS/Include",
+        "${workspaceFolder}/STM32_drivers/CMSIS/Device/ST/STM32L4xx/Include"
+      ],
+      "defines": [
+        "STM32L476xx"
+      ],
+      "compilerPath": "/usr/bin/arm-none-eabi-gcc",
+      "cStandard": "c11",
+      "intelliSenseMode": "linux-gcc-arm"
+    }
+  ],
+  "version": 4
+}
