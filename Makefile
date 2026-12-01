@@ -15,6 +15,7 @@ C_DEFS = -DSTM32L476xx
 
 CPPCHECK = cppcheck
 
+FORMAT = clang-format
 
 CFLAGS = $(MCU_FLAGS) $(C_DEFS) -Og -Wall -Wextra -g -ffunction-sections -fdata-sections $(INCLUDES)
 ASFLAGS = $(MCU_FLAGS) -g $(INCLUDES)
@@ -23,10 +24,8 @@ LDFLAGS = $(MCU_FLAGS) -T STM32_drivers/STM32L476xx_FLASH.ld -specs=nano.specs -
 
 SRCS_C = src/main.c
          
-
 SRCS_CDRIVE = STM32_drivers/system_stm32l4xx.c \
 		 	  STM32_drivers/syscalls.c
-
 
 SRCS_S = STM32_drivers/startup_stm32l476xx.s
 
@@ -34,7 +33,7 @@ OBJS = $(patsubst src/%.c,$(BUILD_DIR)/src/%.o,$(SRCS_C)) \
 	   $(patsubst STM32_drivers/%.c,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_CDRIVE)) \
        $(patsubst STM32_drivers/%.s,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_S))
 
-.PHONY: all flash clean
+.PHONY: all flash clean cppcheck format
 
 all: $(BUILD_DIR)/$(TARGET).bin
 
@@ -72,3 +71,10 @@ cppcheck:
 	--suppress='*:STM32_drivers/CMSIS/*' \
 	$(SRCS_C)
 	@echo "Cppcheck completed successfully"
+
+format:
+	@$(FORMAT) -i $(SRCS_C)
+	@echo "Code formatted successfully"
+
+# shell command to get into container
+# docker run --rm -it --user root -v "$(pwd)":/workspace -w /workspace pkazior0/stm32l476rg:latest /bin/bash
