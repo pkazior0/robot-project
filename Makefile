@@ -9,7 +9,8 @@ FLASH_TOOL = st-flash
 MCU_FLAGS = -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb
 
 INCLUDES = -I STM32_drivers/CMSIS/Include \
-		   -I STM32_drivers/CMSIS/Device/ST/STM32L4xx/Include
+		   -I STM32_drivers/CMSIS/Device/ST/STM32L4xx/Include \
+		   -I src/common
 
 C_DEFS = -DSTM32L476xx
 
@@ -22,7 +23,7 @@ ASFLAGS = $(MCU_FLAGS) -g $(INCLUDES)
 LDFLAGS = $(MCU_FLAGS) -T STM32_drivers/STM32L476xx_FLASH.ld -specs=nano.specs -specs=nosys.specs \
           -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map
 
-SRCS_C = src/main.c
+SRCS_C = $(wildcard src/*.c src/*/*.c)
          
 SRCS_CDRIVE = STM32_drivers/system_stm32l4xx.c \
 		 	  STM32_drivers/syscalls.c
@@ -66,6 +67,7 @@ cppcheck:
 	@$(CPPCHECK) --quiet --enable=all --error-exitcode=1 --inline-suppr \
 	--suppress=checkersReport \
 	--suppress=unmatchedSuppression \
+	--suppress=missingIncludeSystem \
 	$(INCLUDES) \
 	$(C_DEFS) \
 	--suppress='*:STM32_drivers/CMSIS/*' \
