@@ -1,8 +1,9 @@
-#include "stm32l476xx.h"
+#include "main.h"
 
 int main(void)
 {
-    SystemCoreClockUpdate();
+    clock_init_80mhz();
+    systick_init();
 
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
     // Mode register - MODER
@@ -15,12 +16,15 @@ int main(void)
     // Pull up pull down register - PUPDR
     GPIOA->PUPDR &= ~(GPIO_PUPDR_PUPD5);
 
+    uint32_t last = millis();
     while (1) {
-        GPIOA->BSRR |= GPIO_BSRR_BS5;
-        for (volatile uint32_t i = 0; i < 300000; i++)
-;
-        GPIOA->BSRR |= GPIO_BSRR_BR5;
-        for (volatile uint32_t i = 0; i < 300000; i++)
-            ;
-    }
+    const uint32_t now = millis();
+
+        if ((now - last) >= 500U) {
+            last = now;
+            GPIOA->ODR ^= GPIO_ODR_OD5;
+        }
+
+
+}
 }
