@@ -18,13 +18,11 @@ int main(void)
 
     uint32_t last = millis();
     while (1) {
-    const uint32_t now = millis();
+        const uint32_t now = millis();
 
         if ((now - last) >= 500U) {
             last = now;
             GPIOA->ODR ^= GPIO_ODR_OD5;
         }
-
-
-}
+    }
 }
