@@ -6,5 +6,6 @@
 #include "gpio.h"
 #include "pins.h"
 #include "uart.h"
+#include "motor.h"
 
 #endif /* MAIN_H */

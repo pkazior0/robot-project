@@ -7,6 +7,13 @@ extern const gpio_cfg_t PIN_LED;
 extern const gpio_cfg_t UART2_TX;
 extern const gpio_cfg_t UART2_RX;
 
+extern const gpio_cfg_t MOT_L_PWM;
+extern const gpio_cfg_t MOT_R_PWM;
+extern const gpio_cfg_t MOT_L_IN1;
+extern const gpio_cfg_t MOT_L_IN2;
+extern const gpio_cfg_t MOT_R_IN3;
+extern const gpio_cfg_t MOT_R_IN4;
+
 void gpio_init(void);
 
 #endif /* PINS_H */

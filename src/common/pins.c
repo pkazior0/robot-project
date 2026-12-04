@@ -25,11 +25,61 @@ const gpio_cfg_t UART2_RX = { .port = GPIOA,
                               .pull = GPIO_PULL_NONE,
                               .af = 7U };
 
+// PWM to L298N ENA/ENB. AF1 = TIM2_CH1/CH2
+// Pull-down: EN stays low (motors off) until TIM2 starts driving the pin
+const gpio_cfg_t MOT_L_PWM = { .port = GPIOA,
+                               .pin = 0U,
+                               .mode = GPIO_MODE_AF,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_DOWN,
+                               .af = 1U };
+
+const gpio_cfg_t MOT_R_PWM = { .port = GPIOA,
+                               .pin = 1U,
+                               .mode = GPIO_MODE_AF,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_DOWN,
+                               .af = 1U };
+
+// Direction pins IN1..IN4
+const gpio_cfg_t MOT_L_IN1 = { .port = GPIOB,
+                               .pin = 0U,
+                               .mode = GPIO_MODE_OUTPUT,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_NONE,
+                               .af = 0U };
+
+const gpio_cfg_t MOT_L_IN2 = { .port = GPIOB,
+                               .pin = 1U,
+                               .mode = GPIO_MODE_OUTPUT,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_NONE,
+                               .af = 0U };
+
+const gpio_cfg_t MOT_R_IN3 = { .port = GPIOB,
+                               .pin = 4U,
+                               .mode = GPIO_MODE_OUTPUT,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_NONE,
+                               .af = 0U };
+
+const gpio_cfg_t MOT_R_IN4 = { .port = GPIOB,
+                               .pin = 5U,
+                               .mode = GPIO_MODE_OUTPUT,
+                               .otype = GPIO_OTYPE_PUSH_PULL,
+                               .speed = GPIO_SPEED_LOW,
+                               .pull = GPIO_PULL_NONE,
+                               .af = 0U };
+
 // list of pins to initialize
 static const gpio_cfg_t *const s_all_pins[] = {
-    &PIN_LED,
-    &UART2_TX,
-    &UART2_RX,
+    &PIN_LED,   &UART2_TX,  &UART2_RX,  &MOT_L_PWM, &MOT_R_PWM,
+    &MOT_L_IN1, &MOT_L_IN2, &MOT_R_IN3, &MOT_R_IN4,
 };
 
 void gpio_init(void)
