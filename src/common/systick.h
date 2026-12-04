@@ -1,8 +1,8 @@
 #ifndef SYSTICK_H
 #define SYSTICK_H
 
+#include "stm32l476xx.h"
 #include <stdint.h>
-#include "main.h"
 
 /* SysTick 1 ms. using SystemCoreClock */
 void systick_init(void);
