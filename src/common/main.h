@@ -5,5 +5,6 @@
 #include "systick.h"
 #include "gpio.h"
 #include "pins.h"
+#include "uart.h"
 
 #endif /* MAIN_H */

@@ -10,7 +10,9 @@ MCU_FLAGS = -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb
 
 INCLUDES = -I STM32_drivers/CMSIS/Include \
 		   -I STM32_drivers/CMSIS/Device/ST/STM32L4xx/Include \
-		   -I src/common
+		   -I src/common \
+		   -I src/drivers \
+		   -I src/app
 
 C_DEFS = -DSTM32L476xx
 
@@ -34,7 +36,7 @@ OBJS = $(patsubst src/%.c,$(BUILD_DIR)/src/%.o,$(SRCS_C)) \
 	   $(patsubst STM32_drivers/%.c,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_CDRIVE)) \
        $(patsubst STM32_drivers/%.s,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_S))
 
-.PHONY: all flash clean cppcheck format
+.PHONY: all flash clean cppcheck format full
 
 all: $(BUILD_DIR)/$(TARGET).bin
 
@@ -77,6 +79,11 @@ cppcheck:
 format:
 	@$(FORMAT) -i $(SRCS_C)
 	@echo "Code formatted successfully"
+
+full:
+	$(MAKE) format
+	$(MAKE) cppcheck
+	$(MAKE) all
 
 # shell command to get into container
 # docker run --rm -it --user root -v "$(pwd)":/workspace -w /workspace pkazior0/stm32l476rg:latest /bin/bash
