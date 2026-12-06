@@ -15,7 +15,7 @@ void motor_init(void)
 
     // Counter counts 0..3999 -> 4000 ticks per period
     // 80 MHz / 4000 = 20 kHz
-    TIM2->PSC = 0U;
+    TIM2->PSC = MOTOR_PWM_PSC;
     TIM2->ARR = MOTOR_PWM_ARR;
     TIM2->CCR1 = 0U;
 
