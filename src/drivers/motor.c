@@ -4,6 +4,8 @@
 // ARR period
 // CCR1/2 duty cycle
 // CCMR1 capture/compare mode register
+// 370 duty = min = 3,5V
+// 900 duty = max = 5,9V
 
 // TIM2 channel 1 and 2
 

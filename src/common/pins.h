@@ -13,6 +13,8 @@ extern const gpio_cfg_t MOT_L_IN1;
 extern const gpio_cfg_t MOT_L_IN2;
 extern const gpio_cfg_t MOT_R_IN3;
 extern const gpio_cfg_t MOT_R_IN4;
+extern const gpio_cfg_t ENC_L;
+extern const gpio_cfg_t ENC_R;
 
 void gpio_init(void);
 
