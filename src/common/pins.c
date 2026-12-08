@@ -75,12 +75,27 @@ const gpio_cfg_t MOT_R_IN4 = { .port = GPIOB,
                                .speed = GPIO_SPEED_LOW,
                                .pull = GPIO_PULL_NONE,
                                .af = 0U };
+// Encoders: AF2 = TIM3_CH3 / TIM3_CH4
+const gpio_cfg_t ENC_L = { .port = GPIOC,
+                           .pin = 8U,
+                           .mode = GPIO_MODE_AF,
+                           .otype = GPIO_OTYPE_PUSH_PULL,
+                           .speed = GPIO_SPEED_LOW,
+                           .pull = GPIO_PULL_UP,
+                           .af = 2U };
+
+const gpio_cfg_t ENC_R = { .port = GPIOC,
+                           .pin = 9U,
+                           .mode = GPIO_MODE_AF,
+                           .otype = GPIO_OTYPE_PUSH_PULL,
+                           .speed = GPIO_SPEED_LOW,
+                           .pull = GPIO_PULL_UP,
+                           .af = 2U };
 
 // list of pins to initialize
-static const gpio_cfg_t *const s_all_pins[] = {
-    &PIN_LED,   &UART2_TX,  &UART2_RX,  &MOT_L_PWM, &MOT_R_PWM,
-    &MOT_L_IN1, &MOT_L_IN2, &MOT_R_IN3, &MOT_R_IN4,
-};
+static const gpio_cfg_t *const s_all_pins[] = { &PIN_LED,   &UART2_TX,  &UART2_RX,  &MOT_L_PWM,
+                                                &MOT_R_PWM, &MOT_L_IN1, &MOT_L_IN2, &MOT_R_IN3,
+                                                &MOT_R_IN4, &ENC_L,     &ENC_R };
 
 void gpio_init(void)
 {

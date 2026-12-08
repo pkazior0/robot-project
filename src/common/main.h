@@ -7,5 +7,6 @@
 #include "pins.h"
 #include "uart.h"
 #include "motor.h"
+#include "encoder.h"
 
 #endif /* MAIN_H */

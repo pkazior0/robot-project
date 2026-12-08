@@ -8,7 +8,8 @@
 //   Left:  ENA = PA0 (TIM2_CH1, PWM), IN1 = PB0, IN2 = PB1
 //   Right: ENB = PA1 (TIM2_CH2, PWM), IN3 = PB4, IN4 = PB5
 
-#define MOTOR_PWM_ARR    3999U  // 80 MHz / (3999 + 1) = 20 kHz
+#define MOTOR_PWM_PSC    19U    // 80 MHz / (19 + 1) = 4 MHz
+#define MOTOR_PWM_ARR    3999U  // 4 MHz / (3999 + 1) = 1 kHz
 #define MOTOR_DUTY_MAX   900U   // 90.0 % in permille (6V max on motor)
 
 typedef enum {
