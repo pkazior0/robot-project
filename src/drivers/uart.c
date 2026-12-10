@@ -19,7 +19,6 @@ void uart_init(void)
     USART2->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
 }
 
-// cppcheck-suppress staticFunction
 void uart_putc(char c)
 {
     // wait until TX buffer is empty

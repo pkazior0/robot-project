@@ -71,7 +71,6 @@ void TIM3_IRQHandler(void)
     }
 }
 
-// cppcheck-suppress staticFunction
 uint32_t encoder_get_period(enc_id_t id)
 {
     uint32_t period3;
