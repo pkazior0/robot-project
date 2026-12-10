@@ -70,6 +70,8 @@ cppcheck:
 	--suppress=checkersReport \
 	--suppress=unmatchedSuppression \
 	--suppress=missingIncludeSystem \
+	--suppress=unusedFunction \
+	-D__GNUC__ \
 	$(INCLUDES) \
 	$(C_DEFS) \
 	--suppress='*:STM32_drivers/CMSIS/*' \

@@ -79,7 +79,7 @@ def main():
         raise SystemExit("No 'PWM,...' lines found.")
 
     # save to csv
-    with open("pwm_rpm.csv", "w", newline="") as f:
+    with open("docs/pwm_rpm.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["duty_permille", "rpm_left", "rpm_right"])
         w.writerows(rows)
@@ -95,7 +95,7 @@ def main():
     ax.grid(True, alpha=0.3)
     ax.legend()
     fig.tight_layout()
-    fig.savefig("pwm_rpm.png", dpi=150)
+    fig.savefig("docs/pwm_rpm.png", dpi=150)
 
     # summary
     print(f"Saved pwm_rpm.csv and pwm_rpm.png ({len(rows)} points)")

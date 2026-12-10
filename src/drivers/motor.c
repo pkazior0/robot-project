@@ -43,7 +43,7 @@ void motor_init(void)
     TIM2->CCER |= TIM_CCER_CC2E;
 }
 
-void motor_set_duty(motor_id_t id, uint16_t duty_permille)
+static void motor_set_duty(motor_id_t id, uint16_t duty_permille)
 {
     // Limit: never more than 90 %
     if (duty_permille > MOTOR_DUTY_MAX) {
@@ -61,7 +61,7 @@ void motor_set_duty(motor_id_t id, uint16_t duty_permille)
     }
 }
 
-void motor_set_dir(motor_id_t id, motor_dir_t dir)
+static void motor_set_dir(motor_id_t id, motor_dir_t dir)
 {
     if (id == MOTOR_LEFT) {
         // left motor: IN1 = PB0, IN2 = PB1

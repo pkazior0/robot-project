@@ -31,5 +31,9 @@ Conclusion: Treat the datasheet values ​​as rough estimates; use measured va
 Cause: Variations in motor tolerances and L298N driver channels. Additionally, the multimeter also measures the back-EMF (voltage induced by the rotating motor).
 Conclusion: Controlling the motors via PWM alone is insufficient. A PID speed controller is required for each wheel individually.
 
+6. Dead zone of the motors is almost 40% of PWM to start (plots in docs folder)
+
+We have to shot with higher voltage to start the motor, then we can decrease the speed to desired values.
+
 
 Tools: oscilloscope, multimeter, laboratory power supply, debugger (Cortex-Debug, registers via SVD), UART logs.
