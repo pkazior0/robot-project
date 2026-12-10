@@ -18,7 +18,6 @@ typedef enum {
 } motor_id_t;
 
 void motor_init(void);
-void motor_set_duty(motor_id_t id, uint16_t duty_permille);   // 0..1000
 
 typedef enum {
     MOTOR_STOP = 0,
@@ -26,7 +25,6 @@ typedef enum {
     MOTOR_REV,
 } motor_dir_t;
 
-void motor_set_dir(motor_id_t id, motor_dir_t dir);
 void motor_set(motor_id_t id, motor_dir_t dir, uint16_t duty_permille);
 
 #endif /* MOTOR_H */

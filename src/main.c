@@ -7,29 +7,31 @@ int main(void)
     gpio_init();
     uart_init();
     motor_init();
-
-    uart_puts("\r\nSYSCLK=");
-    uart_put_u32(SystemCoreClock);
-    uart_puts(" Hz\r\n");
-
     encoder_init();
-    motor_set(MOTOR_LEFT, MOTOR_FWD, 500U);
-    motor_set(MOTOR_RIGHT, MOTOR_FWD, 500U);
+
+    pid_ctrl_t pid_l = { .kp = 8.0f, .ff = 370.0f, .out_min = 0.0f, .out_max = 900.0f };
+    const float setpoint = 120.0f; // rpm
 
     uint32_t last = millis();
     while (1) {
         const uint32_t now = millis();
 
-        if ((now - last) >= 200U) {
+        if ((now - last) >= 50U) {
             last = now;
-            uart_puts("ticks(l)=");
-            uart_put_u32(encoder_get_period(ENC_LEFT));
-            uart_puts(" rpm(l)=");
-            uart_put_u32(encoder_get_rpm(ENC_LEFT));
-            uart_puts(" ticks(r)=");
-            uart_put_u32(encoder_get_period(ENC_RIGHT));
-            uart_puts(" rpm(r)=");
-            uart_put_u32(encoder_get_rpm(ENC_RIGHT));
+
+            float measured = (float)encoder_get_rpm(ENC_LEFT);
+            float duty = pid_update(&pid_l, setpoint, measured);
+            motor_set(MOTOR_LEFT, MOTOR_FWD, (uint16_t)duty);
+
+            // log: time, setpoint, measured, duty
+            uart_puts("PID,");
+            uart_put_u32(now);
+            uart_puts(",");
+            uart_put_u32((uint32_t)setpoint);
+            uart_puts(",");
+            uart_put_u32((uint32_t)measured);
+            uart_puts(",");
+            uart_put_u32((uint32_t)duty);
             uart_puts("\r\n");
         }
     }

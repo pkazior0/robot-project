@@ -8,5 +8,6 @@
 #include "uart.h"
 #include "motor.h"
 #include "encoder.h"
+#include "pid.h"
 
 #endif /* MAIN_H */
