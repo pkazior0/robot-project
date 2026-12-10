@@ -71,6 +71,7 @@ cppcheck:
 	--suppress=unmatchedSuppression \
 	--suppress=missingIncludeSystem \
 	--suppress=unusedFunction \
+	--suppress=staticFunction \
 	-D__GNUC__ \
 	$(INCLUDES) \
 	$(C_DEFS) \
