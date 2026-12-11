@@ -1,5 +1,35 @@
 #include "main.h"
 
+// Setpoint profile: speed changes every 3 s, then stop
+static float profile_setpoint(uint32_t t_ms)
+{
+    if (t_ms < 3000U) {
+        return 120.0f;
+    } else if (t_ms < 6000U) {
+        return 80.0f;
+    } else if (t_ms < 9000U) {
+        return 150.0f;
+    } else if (t_ms < 12000U) {
+        return 100.0f;
+    }
+    return 0.0f;
+}
+
+// One log line: TAG,time,setpoint,measured,duty
+static void log_pid(const char *tag, uint32_t t, float sp, float meas, float duty)
+{
+    uart_puts(tag);
+    uart_puts(",");
+    uart_put_u32(t);
+    uart_puts(",");
+    uart_put_u32((uint32_t)sp);
+    uart_puts(",");
+    uart_put_u32((uint32_t)meas);
+    uart_puts(",");
+    uart_put_u32((uint32_t)duty);
+    uart_puts("\r\n");
+}
+
 int main(void)
 {
     clock_init_80mhz();
@@ -10,43 +40,43 @@ int main(void)
     encoder_init();
 
     pid_ctrl_t pid_l = {
-        .kp = 2.0f, .ff = 370.0f, .out_min = 0.0f, .out_max = 900.0f, .ki = 5.0f, .integral = 0.0f
+        .kp = 3.0f, .ki = 4.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
     };
-    float setpoint = 150.0f; // rpm
+    pid_ctrl_t pid_r = {
+        .kp = 4.0f, .ki = 5.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
+    };
 
-    uint32_t last_pid = millis();
-    uint32_t last_setpoint = millis();
+    const uint32_t start = millis();
+    uint32_t last = start;
     while (1) {
-        const uint32_t now_pid = millis();
-        const uint32_t now_setpoint = millis();
+        const uint32_t now = millis();
+        if ((now - last) >= 50U) {
+            const float dt = (float)(now - last) / 1000.0f;
+            last = now;
 
-        if ((now_pid - last_pid) >= 50U) {
-            const float dt = (float)(now_pid - last_pid) / 1000.0f;
-            last_pid = now_pid;
+            const float sp = profile_setpoint(now - start);
 
-            float measured = (float)encoder_get_rpm(ENC_LEFT);
-            float duty = pid_update(&pid_l, setpoint, measured, dt);
-            motor_set(MOTOR_LEFT, MOTOR_FWD, (uint16_t)duty);
+            pid_l.ff = 70.0f + 3.0f * sp;
+            pid_r.ff = 11.0f + 4.3f * sp;
 
-            // log: setpoint, measured, duty
-            uart_puts("PID,");
-            uart_put_u32(now_pid);
-            uart_puts(",");
-            uart_put_u32((uint32_t)setpoint);
-            uart_puts(",");
-            uart_put_u32((uint32_t)measured);
-            uart_puts(",");
-            uart_put_u32((uint32_t)duty);
-            uart_puts("\r\n");
-        }
-
-        if ((now_setpoint - last_setpoint) >= 2000) {
-            if (setpoint < 150) {
-                setpoint = setpoint + 20;
-            } else {
-                setpoint = 70;
+            // end of profile: stop both motors, clear integrals
+            if (sp == 0.0f) {
+                motor_set(MOTOR_LEFT, MOTOR_STOP, 0U);
+                motor_set(MOTOR_RIGHT, MOTOR_STOP, 0U);
+                pid_reset(&pid_l);
+                pid_reset(&pid_r);
+                continue;
             }
-            last_setpoint = now_setpoint;
+
+            const float meas_l = (float)encoder_get_rpm(ENC_LEFT);
+            const float meas_r = (float)encoder_get_rpm(ENC_RIGHT);
+            const float duty_l = pid_update(&pid_l, sp, meas_l, dt);
+            const float duty_r = pid_update(&pid_r, sp, meas_r, dt);
+            motor_set(MOTOR_LEFT, MOTOR_FWD, (uint16_t)duty_l);
+            motor_set(MOTOR_RIGHT, MOTOR_FWD, (uint16_t)duty_r);
+
+            log_pid("PIDL", now - start, sp, meas_l, duty_l);
+            log_pid("PIDR", now - start, sp, meas_r, duty_r);
         }
     }
 }

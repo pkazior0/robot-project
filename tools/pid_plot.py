@@ -23,10 +23,10 @@ import matplotlib.pyplot as plt
 DOCS_DIR = Path(__file__).resolve().parent.parent / "docs"
 
 
-def parse_line(line):
-    """'PID,1234,120,113,384' -> (1234, 120, 113, 384); anything else -> None."""
+def parse_line(line, prefix):
+    """'PIDL,1234,120,113,384' -> (1234, 120, 113, 384) if prefix is 'PIDL'; else None."""
     parts = line.strip().split(",")
-    if len(parts) != 5 or parts[0] != "PID":
+    if len(parts) != 5 or parts[0] != prefix:
         return None
     try:
         return int(parts[1]), int(parts[2]), int(parts[3]), int(parts[4])
@@ -48,16 +48,16 @@ def record_from_serial(port, baud, seconds, out_path):
     print(f"Saved raw log to {out_path}")
 
 
-def load(path):
+def load(path, prefix):
     """Read a log file, return lists: time [s], setpoint, measured, duty."""
     rows = []
     with open(path, encoding="utf-8", errors="ignore") as f:
         for line in f:
-            r = parse_line(line)
+            r = parse_line(line, prefix)
             if r is not None:
                 rows.append(r)
     if not rows:
-        raise SystemExit(f"No 'PID,...' lines in {path}")
+        raise SystemExit(f"No '{prefix},...' lines in {path}")
 
     t0 = rows[0][0]
     t = [(r[0] - t0) / 1000 for r in rows]  # ms -> s, starting from 0
@@ -74,8 +74,10 @@ def main():
     ap.add_argument("--name", default="pid", help="log name with --port, e.g. kp2")
     ap.add_argument("--file", action="append", help="saved log (can be given many times)")
     ap.add_argument("--baud", type=int, default=115200)
+    ap.add_argument("--prefix", action="append", help="log tag(s) to plot, e.g. PIDL PIDR (default: PID)")
+    ap.add_argument("--out", default="pid_step.png", help="output image name in docs/")
     args = ap.parse_args()
-
+    
     DOCS_DIR.mkdir(exist_ok=True)
 
     files = args.file or []
@@ -89,19 +91,24 @@ def main():
     # two plots, one above the other, sharing the time axis
     fig, (ax_speed, ax_duty) = plt.subplots(2, 1, sharex=True, figsize=(9, 6))
 
+    prefixes = args.prefix or ["PID"]
+
     for path in files:
-        t, sp, meas, duty = load(path)
-        name = Path(path).stem  # 'docs/kp2.txt' -> 'kp2'
-        ax_speed.plot(t, meas, label=name)
-        ax_duty.plot(t, duty, label=name)
+        for prefix in prefixes:
+            t, sp, meas, duty = load(path, prefix)
+            name = Path(path).stem  # 'docs/kp2.txt' -> 'kp2'
+            if len(prefixes) > 1:
+                name = f"{name} {prefix}"  # e.g. 'profile PIDL'
+            ax_speed.plot(t, meas, label=name)
+            ax_duty.plot(t, duty, label=name)
 
-        # simple numbers: steady-state = average of the last 2 seconds
-        last = [m for ti, m in zip(t, meas) if ti >= t[-1] - 2]
-        steady = sum(last) / len(last)
-        print(f"{name}: setpoint {sp[-1]} rpm, steady {steady:.1f} rpm, "
-              f"error {sp[-1] - steady:.1f} rpm, max {max(meas)} rpm")
+            # simple numbers: steady-state = average of the last 2 seconds
+            last = [m for ti, m in zip(t, meas) if ti >= t[-1] - 2]
+            steady = sum(last) / len(last)
+            print(f"{name}: setpoint {sp[-1]} rpm, steady {steady:.1f} rpm, "
+                  f"error {sp[-1] - steady:.1f} rpm, max {max(meas)} rpm")
 
-    ax_speed.plot(t, sp, "k--", label="setpoint")
+    ax_speed.plot(t, sp, "k--", label="setpoint", drawstyle="steps-post")
     ax_speed.set_ylabel("wheel speed [rpm]")
     ax_speed.set_title("Speed step response (left wheel, wheels in the air)")
     ax_speed.grid(True, alpha=0.3)
