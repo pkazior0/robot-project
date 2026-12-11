@@ -8,7 +8,7 @@ measured and documented step by step.
 
 ![robot](docs/robot.jpg)
 
-![gif](docs/robot_1st.gif)
+![gif](docs/Robot_1st.gif)
 
 Architecture
 
