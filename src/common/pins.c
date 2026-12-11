@@ -92,10 +92,19 @@ const gpio_cfg_t ENC_R = { .port = GPIOC,
                            .pull = GPIO_PULL_UP,
                            .af = 2U };
 
+// USER BUTTON
+const gpio_cfg_t USER_BUTTON = { .port = GPIOC,
+                                 .pin = 13U,
+                                 .mode = GPIO_MODE_INPUT,
+                                 .otype = GPIO_OTYPE_PUSH_PULL,
+                                 .speed = GPIO_SPEED_LOW,
+                                 .pull = GPIO_PULL_NONE,
+                                 .af = 0U };
+
 // list of pins to initialize
 static const gpio_cfg_t *const s_all_pins[] = { &PIN_LED,   &UART2_TX,  &UART2_RX,  &MOT_L_PWM,
                                                 &MOT_R_PWM, &MOT_L_IN1, &MOT_L_IN2, &MOT_R_IN3,
-                                                &MOT_R_IN4, &ENC_L,     &ENC_R };
+                                                &MOT_R_IN4, &ENC_L,     &ENC_R,     &USER_BUTTON };
 
 void gpio_init(void)
 {
