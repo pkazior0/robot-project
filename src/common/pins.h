@@ -16,6 +16,8 @@ extern const gpio_cfg_t MOT_R_IN4;
 extern const gpio_cfg_t ENC_L;
 extern const gpio_cfg_t ENC_R;
 
+extern const gpio_cfg_t USER_BUTTON;
+
 void gpio_init(void);
 
 #endif /* PINS_H */

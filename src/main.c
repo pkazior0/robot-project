@@ -1,16 +1,14 @@
 #include "main.h"
 
-// Setpoint profile: speed changes every 3 s, then stop
+// Setpoint profile: speed changes every 1,5 s, then stop
 static float profile_setpoint(uint32_t t_ms)
 {
-    if (t_ms < 3000U) {
-        return 120.0f;
-    } else if (t_ms < 6000U) {
-        return 80.0f;
-    } else if (t_ms < 9000U) {
-        return 150.0f;
-    } else if (t_ms < 12000U) {
+    if (t_ms < 1000U) {
         return 100.0f;
+    } else if (t_ms < 2000U) {
+        return 60.0f;
+    } else if (t_ms < 3000U) {
+        return 110.0f;
     }
     return 0.0f;
 }
@@ -45,6 +43,10 @@ int main(void)
     pid_ctrl_t pid_r = {
         .kp = 4.0f, .ki = 5.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
     };
+
+    uart_puts("press B1 to start\r\n");
+    while ((GPIOC->IDR & GPIO_IDR_ID13) != 0U) { } // B1 pressed = low
+    delay_ms(500U); // time to take your hand away
 
     const uint32_t start = millis();
     uint32_t last = start;
