@@ -1,16 +1,14 @@
 #include "encoder.h"
 #include "systick.h"
 
-// Shared with the interrupt -> volatile
-static volatile uint16_t s_start_capture_l = 0U;
-static volatile uint32_t s_pulse_count_l = 0U;
-static volatile uint32_t s_period3_l = 0U;
-static volatile uint32_t s_last_edge_ms_l = 0U;
+// LEFT encoder (PC8, TIM3_CH3)
+static volatile uint16_t s_last_capture_l = 0U; // timer value at previous pulse
+static volatile uint32_t s_period_l = 0U; // time between last two pulses (ticks)
+static volatile uint32_t s_last_edge_ms_l = 0U; // when the last pulse came (ms)
 
 // RIGHT encoder (PC9, TIM3_CH4)
-static volatile uint16_t s_start_capture_r = 0U;
-static volatile uint32_t s_pulse_count_r = 0U;
-static volatile uint32_t s_period3_r = 0U;
+static volatile uint16_t s_last_capture_r = 0U;
+static volatile uint32_t s_period_r = 0U;
 static volatile uint32_t s_last_edge_ms_r = 0U;
 
 void encoder_init(void)
@@ -39,6 +37,10 @@ void encoder_init(void)
 
     // Start counting
     TIM3->CR1 |= TIM_CR1_CEN;
+
+    // pretend the last pulse is first after a stop
+    s_last_edge_ms_l = millis() - 500U;
+    s_last_edge_ms_r = millis() - 500U;
 }
 
 // One interrupt for both channels: check which one has fired
@@ -47,46 +49,47 @@ void TIM3_IRQHandler(void)
     // LEFT: rising edge on PC8
     if ((TIM3->SR & TIM_SR_CC3IF) != 0U) {
         uint16_t now = (uint16_t)TIM3->CCR3; // reading CCR3 clears CC3IF
-        s_last_edge_ms_l = millis();
+        uint32_t now_ms = millis();
 
-        s_pulse_count_l++;
-        if (s_pulse_count_l >= 3U) {
-            s_period3_l = (uint16_t)(now - s_start_capture_l);
-            s_start_capture_l = now;
-            s_pulse_count_l = 0U;
+        // first pulse after start or after a stop: no valid previous pulse,
+        // only remember this one as the reference
+        if ((now_ms - s_last_edge_ms_l) <= 500U) {
+            s_period_l = (uint16_t)(now - s_last_capture_l);
         }
+        s_last_capture_l = now;
+        s_last_edge_ms_l = now_ms;
     }
 
     // RIGHT: rising edge on PC9
     if ((TIM3->SR & TIM_SR_CC4IF) != 0U) {
         uint16_t now = (uint16_t)TIM3->CCR4; // reading CCR4 clears CC4IF
-        s_last_edge_ms_r = millis();
+        uint32_t now_ms = millis();
 
-        s_pulse_count_r++;
-        if (s_pulse_count_r >= 3U) {
-            s_period3_r = (uint16_t)(now - s_start_capture_r);
-            s_start_capture_r = now;
-            s_pulse_count_r = 0U;
+        if ((now_ms - s_last_edge_ms_r) <= 500U) {
+            s_period_r = (uint16_t)(now - s_last_capture_r);
         }
+        s_last_capture_r = now;
+        s_last_edge_ms_r = now_ms;
     }
 }
 
 uint32_t encoder_get_period(enc_id_t id)
 {
-    uint32_t period3;
+    uint32_t period;
     uint32_t last_edge_ms;
 
     // pick values of the selected encoder
     if (id == ENC_LEFT) {
-        period3 = s_period3_l;
+        period = s_period_l;
         last_edge_ms = s_last_edge_ms_l;
     } else {
-        period3 = s_period3_r;
+        period = s_period_r;
         last_edge_ms = s_last_edge_ms_r;
     }
 
     // 3 missing pulses = wheel stopped (limits 20..500 ms)
-    uint32_t pulse_ms = period3 / 300U;
+    // period is in 10 us ticks / 100 = ms
+    uint32_t pulse_ms = period / 100U;
     uint32_t timeout_ms = 3U * pulse_ms;
     if (timeout_ms < 20U) {
         timeout_ms = 20U;
@@ -98,15 +101,16 @@ uint32_t encoder_get_period(enc_id_t id)
     if ((millis() - last_edge_ms) > timeout_ms) {
         return 0U;
     }
-    return period3;
+    return period;
 }
 
 uint32_t encoder_get_rpm(enc_id_t id)
 {
-    uint32_t period3 = encoder_get_period(id);
-    if (period3 == 0U) {
+    uint32_t period = encoder_get_period(id);
+    if (period == 0U) {
         return 0U;
     }
-    // 3 pulses = 3/20 of a revolution: rpm = 900000 / period3
-    return 900000U / period3;
+    // 1 pulse = 1/20 of a revolution, 1 tick = 10 us:
+    // rpm = 60 / (20 * period * 0.00001) = 300000 / period
+    return 300000U / period;
 }

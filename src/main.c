@@ -40,10 +40,10 @@ int main(void)
     encoder_init();
 
     pid_ctrl_t pid_l = {
-        .kp = 3.0f, .ki = 5.0f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
+        .kp = 3.0f, .ki = 4.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
     };
     pid_ctrl_t pid_r = {
-        .kp = 3.7f, .ki = 5.0f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
+        .kp = 4.0f, .ki = 5.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
     };
 
     const uint32_t start = millis();

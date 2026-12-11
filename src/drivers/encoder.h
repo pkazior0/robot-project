@@ -10,7 +10,7 @@ typedef enum {
 } enc_id_t;
 
 void encoder_init(void);
-uint32_t encoder_get_period(enc_id_t id); // time of 3 pulses, in 10 us ticks
+uint32_t encoder_get_period(enc_id_t id); // time of 1 pulse, in 10 us ticks
 uint32_t encoder_get_rpm(enc_id_t id);    // wheel speed, revolutions per minute
 
 #endif /* ENCODER_H */
