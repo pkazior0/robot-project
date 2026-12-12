@@ -5,7 +5,8 @@
             "includePath": [
                 "${workspaceFolder}/src/**",
                 "${workspaceFolder}/STM32_drivers/CMSIS/**",
-                "${workspaceFolder}/src/drivers/**"
+                "${workspaceFolder}/src/drivers/**",
+                "${workspaceFolder}/src/app/**"
             ],
             "defines": [
                 "STM32L476xx"
