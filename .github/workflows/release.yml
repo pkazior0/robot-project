@@ -1,0 +1,58 @@
+name: Release
+
+# semantic versioning MAJOR.MINOR.PATCH
+# git checkout main && git pull
+# git tag -a v0.1.0 -m "Description"
+# git push origin v0.1.0
+# if it will be something wrong
+# git tag -d v0.1.0
+# git push --delete origin v0.1.0
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# needed to create a release and upload files to it
+permissions:
+  contents: write
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+      - name: Run unit tests on PC
+        run: make test
+
+  release:
+    needs: unit-tests # no release if the tests fail
+    runs-on: ubuntu-latest
+    container:
+      image: pkazior0/stm32l476rg:latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+        with:
+          submodules: "true"
+
+      - name: Format check and static analysis
+        run: |
+          make format-check
+          make cppcheck
+
+      - name: Build firmware
+        run: make all
+
+      - name: Name files with the version
+        run: |
+          mkdir -p release
+          cp build/robot.elf release/robot-${{ github.ref_name }}.elf
+          cp build/robot.bin release/robot-${{ github.ref_name }}.bin
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
