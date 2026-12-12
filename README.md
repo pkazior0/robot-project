@@ -1,26 +1,27 @@
-<p style="font-size: 16;"><b>Mobile robot with telemetry (STM32 + ESP32)</b></p>
+# Mobile robot with telemetry (STM32 + ESP32)
 
 [![CI](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml/badge.svg)](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml)
+
 
 Two-wheel differential-drive robot built as an embedded portfolio project.
 Bare-metal C on STM32 (registers only, no HAL), closed-loop wheel speed control,
 measured and documented step by step.
 
-<img style="max-width: 70%;">
-![robot](docs/robot.jpg)
-</img>
+<div align="center">
+  
+  <img src="docs/robot.jpg" alt="robot" width="60%" />
+  
+  <img src="docs/robot_1st.gif" alt="gif" width="70%" />
+  
+</div>
 
-<img style="max-width: 70%;">
-![gif](docs/robot_1st.gif)
-</img>
-
-Architecture
+# Architecture
 
 **STM32 Nucleo-L476RG** everything time-critical: PWM, encoders, speed PI, sensors, fail-safe
 **ESP32 DevKit (FreeRTOS)** connectivity: WiFi, MQTT, OTA, web UI, BME280, PIR *(planned)*
 **PC** Mosquitto, InfluxDB, Grafana dashboard *(planned)*
 
-Hardware
+# Hardware
 
 2WD chassis, TT gear motors, wheels Ø 65 mm, track 10.5 cm, mass 443 g
 **L298N** motor driver, PWM from STM32 (ENA/ENB jumpers removed, 5 V regulator jumper removed)
@@ -28,7 +29,7 @@ Hardware
 2× 18650 (7.4 V nominal) → L298N; **LM2596** → 5 V rail (Nucleo E5V, ESP32, sensors), common GND
 MPU6050 (I2C), HC-SR04
 
-**Structure**
+# Structure
 
 src/common/    clock, systick, gpio, pins
 src/drivers/   uart, motor (TIM2 PWM), encoder (TIM3 input capture)
@@ -36,7 +37,7 @@ src/app/       pid (pure C, no registers)
 tools/         pwm_rpm_plot.py, pid_plot.py, ff_fit.py
 docs/          measurements, plots, decision log
 
-**Build and tools**
+# Build and tools
 
 make all        # build/robot.elf and robot.bin
 make flash      # flash with st-flash
@@ -44,7 +45,7 @@ make full       # format + cppcheck + build
 
 Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `STM32_drivers/`.
 
-Roadmap:
+# Roadmap
 - [x] Clock 80 MHz, SysTick, UART logs
 - [x] PWM + direction, encoders, open-loop characteristics
 - [x] Wheel speed PI + feedforward, both wheels
