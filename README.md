@@ -10,8 +10,8 @@ measured and documented step by step.
 <div align="center">
   
   <img src="docs/robot.jpg" alt="robot" width="60%" />
-  
-  <img src="docs/robot_1st.gif" alt="gif" width="400px" />
+  <br>
+  <img src="docs/robot_1st.gif" alt="gif" height="300px" />
   
 </div>
 
