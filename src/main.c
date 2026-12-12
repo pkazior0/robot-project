@@ -1,6 +1,12 @@
 #include "main.h"
 
-// Setpoint profile: speed changes every 1,5 s, then stop
+// y = Ax+B for feedforward in pid
+#define PID_L_A 3.0f
+#define PID_L_B 70.0f
+#define PID_R_A 4.3f
+#define PID_R_B 11.0f
+
+// Setpoint profile: speed changes every 1 s, then stop
 static float profile_setpoint(uint32_t t_ms)
 {
     if (t_ms < 1000U) {
@@ -58,8 +64,8 @@ int main(void)
 
             const float sp = profile_setpoint(now - start);
 
-            pid_l.ff = 70.0f + 3.0f * sp;
-            pid_r.ff = 11.0f + 4.3f * sp;
+            pid_l.ff = PID_L_B + PID_L_A * sp;
+            pid_r.ff = PID_R_B + PID_R_A * sp;
 
             // end of profile: stop both motors, clear integrals
             if (sp == 0.0f) {

@@ -8,10 +8,10 @@ jobs:
       TOOLS_PATH: /home/ubuntu/dev/tools
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           submodules: "true"
-      - run: make format
+      - run: make format-check
       - run: make cppcheck
       - run: make all
   unit-tests:

@@ -1,5 +1,3 @@
-# open with python3 and docstring
-# board → record_from_serial → docs/kp2.txt → load → parse_line → main plot → docs/pid_step.png
 #!/usr/bin/env python3
 """Plot PID step response from the STM32 UART log.
 
@@ -13,6 +11,9 @@ Usage:
 --file: one or more saved logs, drawn on the same plot for comparison
 Output: docs/pid_step.png
 """
+# open with python3 and docstring
+# board → record_from_serial → docs/kp2.txt → load → parse_line → main plot → docs/pid_step.png
+
 import argparse
 import time
 from pathlib import Path

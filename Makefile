@@ -36,7 +36,7 @@ OBJS = $(patsubst src/%.c,$(BUILD_DIR)/src/%.o,$(SRCS_C)) \
 	   $(patsubst STM32_drivers/%.c,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_CDRIVE)) \
        $(patsubst STM32_drivers/%.s,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_S))
 
-.PHONY: all flash clean cppcheck format full test
+.PHONY: all flash clean cppcheck format format-check full test
 
 all: $(BUILD_DIR)/$(TARGET).bin
 
@@ -82,6 +82,10 @@ cppcheck:
 format:
 	@$(FORMAT) -i $(SRCS_C)
 	@echo "Code formatted successfully"
+
+format-check:
+	@$(FORMAT) --dry-run --Werror $(SRCS_C)
+	@echo "Format check passed"
 
 full:
 	$(MAKE) format

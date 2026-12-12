@@ -1,4 +1,3 @@
-# open with python3 and docstring
 #!/usr/bin/env python3
 """PWM -> STM32 UART log
 
@@ -11,6 +10,9 @@ Usage:
 
 Output: pwm_rpm.csv and pwm_rpm.png in the current folder.
 """
+
+# open with python3 and docstring
+
 import argparse # command line
 import csv      # csv format
 import matplotlib   # plots

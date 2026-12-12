@@ -17,31 +17,34 @@ measured and documented step by step.
 
 # Architecture
 
-**STM32 Nucleo-L476RG** everything time-critical: PWM, encoders, speed PI, sensors, fail-safe
-**ESP32 DevKit (FreeRTOS)** connectivity: WiFi, MQTT, OTA, web UI, BME280, PIR *(planned)*
-**PC** Mosquitto, InfluxDB, Grafana dashboard *(planned)*
+| **STM32 Nucleo-L476RG** | everything time-critical: PWM, encoders, speed PI, sensors, fail-safe |
+| **ESP32 DevKit (FreeRTOS)** | connectivity: WiFi, MQTT, OTA, web UI, BME280, PIR |
+| **PC** | Mosquitto, InfluxDB, Grafana dashboard |
 
 # Hardware
 
 2WD chassis, TT gear motors, wheels Ø 65 mm, track 10.5 cm, mass 443 g
 **L298N** motor driver, PWM from STM32 (ENA/ENB jumpers removed, 5 V regulator jumper removed)
 **DFRobot SEN0038** slotted encoders, 1 channel per wheel, 20 pulses per revolution
-2× 18650 (7.4 V nominal) → L298N; **LM2596** → 5 V rail (Nucleo E5V, ESP32, sensors), common GND
+2× 18650 (7.4 V nominal) → L298N and **LM2596** → 5 V rail (Nucleo E5V, ESP32, sensors), common GND
 MPU6050 (I2C), HC-SR04
 
 # Structure
 
-src/common/    clock, systick, gpio, pins
-src/drivers/   uart, motor (TIM2 PWM), encoder (TIM3 input capture)
-src/app/       pid (pure C, no registers)
-tools/         pwm_rpm_plot.py, pid_plot.py, ff_fit.py
-docs/          measurements, plots, decision log
+| src/common/   | clock, systick, gpio, pins                            |
+| src/drivers/  | uart, motor (TIM2 PWM), encoder (TIM3 input capture)  |
+| src/app/      | pid (pure C, no registers)                            |
+| tools/        | pwm_plot.py, pid_plot.py                              |
+| docs/         | measurements, plots, decision log                     |
+| tests         | Unit tests on PC                                      |
 
 # Build and tools
 
+```
 make all        # build/robot.elf and robot.bin
 make flash      # flash with st-flash
 make full       # format + cppcheck + build
+```
 
 Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `STM32_drivers/`.
 
@@ -49,7 +52,7 @@ Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `ST
 - [x] Clock 80 MHz, SysTick, UART logs
 - [x] PWM + direction, encoders, open-loop characteristics
 - [x] Wheel speed PI + feedforward, both wheels
-- [ ] Unit tests for `pid.c` on PC, run in CI
+- [x] Unit tests for `pid.c` on PC, run in CI
 - [ ] IWDG watchdog, fail-safe (no command for X ms → stop)
 - [ ] MPU6050 gyro, heading control, state machine
 - [ ] STM32 ↔ ESP32 protocol (frame + CRC16, unit tests), UART with DMA
