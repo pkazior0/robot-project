@@ -1,4 +1,4 @@
-<b>Mobile robot with telemetry (STM32 + ESP32)</b>
+<p style="font-size: 16;"><b>Mobile robot with telemetry (STM32 + ESP32)</b></p>
 
 [![CI](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml/badge.svg)](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml)
 
@@ -6,9 +6,13 @@ Two-wheel differential-drive robot built as an embedded portfolio project.
 Bare-metal C on STM32 (registers only, no HAL), closed-loop wheel speed control,
 measured and documented step by step.
 
+<img style="max-width: 70%;">
 ![robot](docs/robot.jpg)
+</img>
 
-![gif](docs/Robot_1st.gif)
+<img style="max-width: 70%;">
+![gif](docs/robot_1st.gif)
+</img>
 
 Architecture
 
