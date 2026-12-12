@@ -11,7 +11,7 @@ measured and documented step by step.
   
   <img src="docs/robot.jpg" alt="robot" width="60%" />
   
-  <img src="docs/robot_1st.gif" alt="gif" max-width="400px" />
+  <img src="docs/robot_1st.gif" alt="gif" width="400px" />
   
 </div>
 
