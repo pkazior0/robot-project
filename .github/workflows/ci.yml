@@ -14,3 +14,9 @@ jobs:
       - run: make format
       - run: make cppcheck
       - run: make all
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run unit tests on PC
+      - run:  make test

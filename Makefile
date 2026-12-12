@@ -36,7 +36,7 @@ OBJS = $(patsubst src/%.c,$(BUILD_DIR)/src/%.o,$(SRCS_C)) \
 	   $(patsubst STM32_drivers/%.c,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_CDRIVE)) \
        $(patsubst STM32_drivers/%.s,$(BUILD_DIR)/STM32_drivers/%.o,$(SRCS_S))
 
-.PHONY: all flash clean cppcheck format full
+.PHONY: all flash clean cppcheck format full test
 
 all: $(BUILD_DIR)/$(TARGET).bin
 
@@ -87,6 +87,16 @@ full:
 	$(MAKE) format
 	$(MAKE) cppcheck
 	$(MAKE) all
+
+# unit tests on PC
+TEST_CC    = gcc
+TEST_FLAGS = -std=c11 -Wall -Wextra -Werror -I src/app -I tests/unity
+
+test:
+	@mkdir -p build/test
+	$(TEST_CC) -std=c11 -I tests/unity -c tests/unity/unity.c -o build/test/unity.o
+	$(TEST_CC) $(TEST_FLAGS) tests/test_pid.c src/app/pid.c build/test/unity.o -o build/test/test_pid
+	./build/test/test_pid
 
 # shell command to get into container
 # docker run --rm -it --user root -v "$(pwd)":/workspace -w /workspace pkazior0/stm32l476rg:latest /bin/bash
