@@ -4,8 +4,6 @@
 // ARR period
 // CCR1/2 duty cycle
 // CCMR1 capture/compare mode register
-// 370 duty = min = 3,5V
-// 900 duty = max = 5,9V
 
 // TIM2 channel 1 and 2
 
@@ -16,7 +14,7 @@ void motor_init(void)
     while ((RCC->APB1ENR1 & RCC_APB1ENR1_TIM2EN) == 0U) { }
 
     // Counter counts 0..3999 -> 4000 ticks per period
-    // 80 MHz / 4000 = 20 kHz
+    // 4 MHz / 4000 = 1 kHz
     TIM2->PSC = MOTOR_PWM_PSC;
     TIM2->ARR = MOTOR_PWM_ARR;
     TIM2->CCR1 = 0U;
