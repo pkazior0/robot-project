@@ -9,5 +9,6 @@
 #include "motor.h"
 #include "encoder.h"
 #include "pid.h"
+#include "watchdog.h"
 
 #endif /* MAIN_H */
