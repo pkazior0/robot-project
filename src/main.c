@@ -40,6 +40,9 @@ int main(void)
     systick_init();
     gpio_init();
     uart_init();
+    uart_puts("reset cause: ");
+    uart_puts(reset_cause_get());
+    uart_puts("\r\n");
     motor_init();
     encoder_init();
 
@@ -56,11 +59,13 @@ int main(void)
 
     const uint32_t start = millis();
     uint32_t last = start;
+    iwdg_init();
     while (1) {
         const uint32_t now = millis();
         if ((now - last) >= 50U) {
             const float dt = (float)(now - last) / 1000.0f;
             last = now;
+            iwdg_refresh();
 
             const float sp = profile_setpoint(now - start);
 
