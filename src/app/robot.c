@@ -16,6 +16,19 @@
 #define FAILSAFE_MS 500U // no command -> stop
 #define CONTROL_MS 50U // control loop period
 
+// Stalled wheel: high PWM, but the encoder sees no movement
+#define STALL_DUTY 500.0f // permille
+#define STALL_MS 500U // how long it must last
+
+// --------------- STATE MACHINE
+typedef enum {
+    ROBOT_IDLE = 0, // waiting for a command
+    ROBOT_DRIVE, // driving
+    ROBOT_FAULT, // motors off until "r"
+} robot_state_t;
+
+static robot_state_t s_state = ROBOT_IDLE;
+
 // robot fluent control
 static pid_ctrl_t s_pid_l = {
     .kp = 3.0f, .ki = 4.5f, .ff = 0.0f, .out_min = 150.0f, .out_max = 900.0f, .integral = 0.0f
@@ -25,8 +38,56 @@ static pid_ctrl_t s_pid_r = {
 };
 static float s_target_l = 0.0f; // setpoint [rpm], minus = backwards
 static float s_target_r = 0.0f;
+static uint32_t s_stall_ms_l = 0U; // how long wheel is stalled
+static uint32_t s_stall_ms_r = 0U;
 static uint32_t s_last_cmd_ms = 0U; // time of the last good command
 static cmd_parser_t s_parser;
+
+// Name of a state for the log
+static const char *state_name(robot_state_t state)
+{
+    switch (state) {
+    case ROBOT_IDLE:
+        return "IDLE";
+    case ROBOT_DRIVE:
+        return "DRIVE";
+    case ROBOT_FAULT:
+        return "FAULT";
+    default:
+        return "?";
+    }
+}
+
+// Stop all
+static void stop_all(void)
+{
+    motor_set(MOTOR_LEFT, MOTOR_STOP, 0U);
+    motor_set(MOTOR_RIGHT, MOTOR_STOP, 0U);
+    s_target_l = 0.0f;
+    s_target_r = 0.0f;
+    pid_reset(&s_pid_l);
+    pid_reset(&s_pid_r);
+    s_stall_ms_l = 0U;
+    s_stall_ms_r = 0U;
+}
+
+// MAIN STATE MACHINE FUNCTION
+static void change_state(robot_state_t new_state, const char *reason)
+{
+    uart_puts("STATE: ");
+    uart_puts(state_name(s_state));
+    uart_puts(" -> ");
+    uart_puts(state_name(new_state));
+    uart_puts(" (");
+    uart_puts(reason);
+    uart_puts(")\r\n");
+
+    s_state = new_state;
+
+    if ((new_state == ROBOT_IDLE) || (new_state == ROBOT_FAULT)) {
+        stop_all(); // entering IDLE or FAULT: motors always off
+    }
+}
 
 // One log line: TAG,time,setpoint,measured,duty
 static void log_pid(const char *tag, uint32_t t, float sp, float meas, float duty)
@@ -47,6 +108,12 @@ static void log_pid(const char *tag, uint32_t t, float sp, float meas, float dut
     uart_puts("\r\n");
 }
 
+// If the speed is too small to drive
+static bool is_zero(float rpm)
+{
+    return (rpm > -MIN_RPM) && (rpm < MIN_RPM);
+}
+
 // RPM setpoint
 static void set_targets(float left, float right)
 {
@@ -60,7 +127,43 @@ static void set_targets(float left, float right)
     s_target_r = right;
 }
 
-// Read all received chars and act on complete commands
+// What to do with one complete command, depending on the state
+static void handle_command(const cmd_t *cmd, uint32_t now)
+{
+    if (cmd->type == CMD_INVALID) {
+        uart_puts("ERR\r\n");
+        return;
+    }
+
+    // In FAULT only "r" is accepted
+    if (s_state == ROBOT_FAULT) {
+        if (cmd->type == CMD_RESET) {
+            change_state(ROBOT_IDLE, "fault cleared");
+        } else {
+            uart_puts("FAULT: send r first\r\n");
+        }
+        return;
+    }
+
+    s_last_cmd_ms = now; // a good command: the fail-safe timer starts again
+
+    if (cmd->type == CMD_SPEED) {
+        set_targets((float)cmd->l_rpm, (float)cmd->r_rpm);
+        bool moving = !is_zero(s_target_l) || !is_zero(s_target_r);
+
+        if ((s_state == ROBOT_IDLE) && moving) {
+            change_state(ROBOT_DRIVE, "command v");
+        } else if ((s_state == ROBOT_DRIVE) && !moving) {
+            change_state(ROBOT_IDLE, "speed 0");
+        }
+    } else if (cmd->type == CMD_STOP) {
+        if (s_state == ROBOT_DRIVE) {
+            change_state(ROBOT_IDLE, "command s");
+        }
+    }
+}
+
+// Read all received chars and handle complete commands
 static void read_commands(uint32_t now)
 {
     char c;
@@ -68,36 +171,17 @@ static void read_commands(uint32_t now)
 
     while (uart_getc(&c)) {
         if (cmd_feed(&s_parser, c, &cmd)) {
-            if (cmd.type == CMD_SPEED) {
-                set_targets((float)cmd.l_rpm, (float)cmd.r_rpm);
-                s_last_cmd_ms = now;
-            } else if (cmd.type == CMD_STOP) {
-                set_targets(0.0f, 0.0f);
-                s_last_cmd_ms = now;
-            } else {
-                uart_puts("ERR\r\n");
-            }
+            handle_command(&cmd, now);
         }
     }
 }
 
-// No command for too long -> stop
-static void failsafe_check(uint32_t now)
+// Returns PWM duty
+static float drive_wheel(pid_ctrl_t *pid, motor_id_t motor, float ff_a, float ff_b, float target,
+                         float measured, float dt)
 {
-    if ((now - s_last_cmd_ms) > FAILSAFE_MS) {
-        if ((s_target_l != 0.0f) || (s_target_r != 0.0f)) {
-            uart_puts("FAILSAFE: no command, stop\r\n");
-        }
-        set_targets(0.0f, 0.0f);
-    }
-}
-
-// One control step for one wheel. Returns the PWM duty (for the log).
-static float drive_wheel(pid_ctrl_t *pid, motor_id_t motor, enc_id_t enc, float ff_a, float ff_b,
-                         float target, float dt)
-{
-    // too slow to drive (or stop): motor off, regulator from zero
-    if ((target > -MIN_RPM) && (target < MIN_RPM)) {
+    // too slow to drive: this wheel off, its regulator from zero
+    if (is_zero(target)) {
         motor_set(motor, MOTOR_STOP, 0U);
         pid_reset(pid);
         return 0.0f;
@@ -112,10 +196,41 @@ static float drive_wheel(pid_ctrl_t *pid, motor_id_t motor, enc_id_t enc, float 
     }
 
     pid->ff = ff_b + (ff_a * speed);
-    float measured = (float)encoder_get_rpm(enc); // encoder: speed without direction
     float duty = pid_update(pid, speed, measured, dt);
     motor_set(motor, dir, (uint16_t)duty);
     return duty;
+}
+
+static bool stall_check(uint32_t *stall_ms, float duty, float measured, uint32_t dt_ms)
+{
+    if ((duty >= STALL_DUTY) && (measured == 0.0f)) {
+        *stall_ms += dt_ms; // high PWM and no movement: count
+    } else {
+        *stall_ms = 0U; // the wheel moves: start counting from zero
+    }
+    return *stall_ms >= STALL_MS;
+}
+
+// DRIVE state: speed PI for both wheels, stall check, log
+static void drive_step(uint32_t now, uint32_t dt_ms)
+{
+    const float dt = (float)dt_ms / 1000.0f;
+    const float meas_l = (float)encoder_get_rpm(ENC_LEFT);
+    const float meas_r = (float)encoder_get_rpm(ENC_RIGHT);
+
+    const float duty_l =
+        drive_wheel(&s_pid_l, MOTOR_LEFT, PID_L_A, PID_L_B, s_target_l, meas_l, dt);
+    const float duty_r =
+        drive_wheel(&s_pid_r, MOTOR_RIGHT, PID_R_A, PID_R_B, s_target_r, meas_r, dt);
+
+    log_pid("PIDL", now, s_target_l, meas_l, duty_l);
+    log_pid("PIDR", now, s_target_r, meas_r, duty_r);
+
+    if (stall_check(&s_stall_ms_l, duty_l, meas_l, dt_ms)) {
+        change_state(ROBOT_FAULT, "left wheel stalled");
+    } else if (stall_check(&s_stall_ms_r, duty_r, meas_r, dt_ms)) {
+        change_state(ROBOT_FAULT, "right wheel stalled");
+    }
 }
 
 void robot_init(void)
@@ -123,8 +238,10 @@ void robot_init(void)
     motor_init();
     encoder_init();
     cmd_init(&s_parser);
+    stop_all();
+    s_state = ROBOT_IDLE;
     s_last_cmd_ms = millis();
-    uart_puts("ready: v <rpm> | v <left> <right> | s\r\n");
+    uart_puts("ready: v <rpm> | v <left> <right> | s | r\r\n");
 }
 
 bool robot_update(uint32_t now)
@@ -132,24 +249,35 @@ bool robot_update(uint32_t now)
     static uint32_t last = 0U; // time of the previous control step
 
     read_commands(now);
-    failsafe_check(now);
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step
     }
-
-    const float dt = (float)(now - last) / 1000.0f;
+    const uint32_t dt_ms = now - last;
     last = now;
 
-    const float duty_l =
-        drive_wheel(&s_pid_l, MOTOR_LEFT, ENC_LEFT, PID_L_A, PID_L_B, s_target_l, dt);
-    const float duty_r =
-        drive_wheel(&s_pid_r, MOTOR_RIGHT, ENC_RIGHT, PID_R_A, PID_R_B, s_target_r, dt);
+    switch (s_state) {
+    case ROBOT_IDLE:
+        // nothing to do: motors were switched off when entering IDLE
+        break;
 
-    // log only while driving
-    if ((s_target_l != 0.0f) || (s_target_r != 0.0f)) {
-        log_pid("PIDL", now, s_target_l, (float)encoder_get_rpm(ENC_LEFT), duty_l);
-        log_pid("PIDR", now, s_target_r, (float)encoder_get_rpm(ENC_RIGHT), duty_r);
+    case ROBOT_DRIVE:
+        if ((now - s_last_cmd_ms) > FAILSAFE_MS) {
+            change_state(ROBOT_IDLE, "fail-safe: no command for 500 ms");
+        } else {
+            drive_step(now, dt_ms);
+        }
+        break;
+
+    case ROBOT_FAULT:
+        // nothing to do: motors are off, waiting for "r"
+        break;
+
+    default:
+        // unknown state (memory error?): the safest thing is FAULT
+        change_state(ROBOT_FAULT, "unknown state");
+        break;
     }
+
     return true;
 }

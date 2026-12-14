@@ -46,10 +46,25 @@ measured and documented step by step.
 | --------------|-------------------------------------------------------|
 | src/common/   | clock, systick, gpio, pins                            |
 | src/drivers/  | uart, motor (TIM2 PWM), encoder (TIM3 input capture)  |
-| src/app/      | pid, cmd (pure C)                                    |
+| src/app/      | pid, cmd, robot (pure C)                              |
 | tools/        | pwm_plot.py, pid_plot.py                              |
 | docs/         | measurements, plots, decision log                     |
 | tests         | Unit tests on PC                                      |
+
+# List of UART commands to control the robot
+
+| Command     | Reaction                                       |
+| ------------|------------------------------------------------|
+| "v 100"     | move forward 100 rpm both wheels               |
+| "v -80"     | move backward 80rpm both wheels                |
+| "v 120 90"  | move forward left wheel 120 rpm, right 90 rpm  |
+| "s"         | stop command                                   |
+| "r"         | reset fault (only in FAULT state)              |
+
+
+# Safety
+
+**Watchdog 200 ms, fail-safe 500 ms, stall detection**
 
 # Build and tools
 
@@ -69,7 +84,7 @@ Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `ST
 - [x] Unit tests for `pid.c` on PC, run (CI)
 - [x] Run release version (CD)
 - [x] IWDG watchdog, fail-safe (no command for X ms → stop)
-- [ ] State machine
+- [x] State machine
 - [ ] MPU6050 gyro, heading control, state machine
 - [ ] STM32 ↔ ESP32 protocol (frame + CRC16, unit tests), UART with DMA
 - [ ] ESP32: FreeRTOS tasks, WiFi, MQTT, web control

@@ -106,6 +106,20 @@ static void test_empty_line_is_ignored(void)
     TEST_ASSERT_FALSE(feed_str("\n", &cmd));
 }
 
+static void test_reset(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("r\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_RESET, cmd.type);
+}
+
+static void test_reset_with_extra_text_is_invalid(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("r 5\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
 // invalid commands
 
 static void test_unknown_command(void)
@@ -174,6 +188,8 @@ int main(void)
     RUN_TEST(test_speed_out_of_range);
     RUN_TEST(test_three_values_invalid);
     RUN_TEST(test_too_long_line_is_invalid_and_parser_recovers);
+    RUN_TEST(test_reset);
+    RUN_TEST(test_reset_with_extra_text_is_invalid);
 
     return UNITY_END();
 }
