@@ -10,5 +10,6 @@
 #include "encoder.h"
 #include "pid.h"
 #include "watchdog.h"
+#include "cmd.h"
 
 #endif /* MAIN_H */
