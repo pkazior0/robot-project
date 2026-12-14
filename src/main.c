@@ -60,8 +60,27 @@ int main(void)
     const uint32_t start = millis();
     uint32_t last = start;
     iwdg_init();
+
+    cmd_parser_t parser;
+    cmd_init(&parser);
+
     while (1) {
         const uint32_t now = millis();
+
+        char c;
+        cmd_t cmd;
+        while (uart_getc(&c)) {
+            if (cmd_feed(&parser, c, &cmd)) {
+                if (cmd.type == CMD_SPEED) {
+                    uart_puts("OK speed\r\n");
+                } else if (cmd.type == CMD_STOP) {
+                    uart_puts("OK stop\r\n");
+                } else {
+                    uart_puts("ERR\r\n");
+                }
+            }
+        }
+
         if ((now - last) >= 50U) {
             const float dt = (float)(now - last) / 1000.0f;
             last = now;
