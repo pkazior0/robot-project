@@ -97,16 +97,24 @@ static cmd_t parse_speed(const char *line, uint32_t i)
     return cmd;
 }
 
-// Parse one complete line, e.g. "v 120 80", "v 100" or "s"
+// Parse one complete line, "v 120 80", "v 100", "s" or "r"
 static cmd_t parse_line(const char *line)
 {
     cmd_t cmd = { .type = CMD_INVALID, .l_rpm = 0, .r_rpm = 0 };
     uint32_t i = skip_spaces(line, 0U); // position of the first letter
 
-    // "s" = stop: only the letter s, nothing behind it
+    // "s" = stop: only the letter s
     if (line[i] == 's') {
-        if (line[skip_spaces(line, i + 1U)] == '\0') {
+        if (line[skip_spaces(line, i + 1U)] == '\0') { // nothing after s
             cmd.type = CMD_STOP;
+        }
+        return cmd;
+    }
+
+    // "r" = reset fault: only the letter r
+    if (line[i] == 'r') {
+        if (line[skip_spaces(line, i + 1U)] == '\0') { // nothing after r
+            cmd.type = CMD_RESET;
         }
         return cmd;
     }
