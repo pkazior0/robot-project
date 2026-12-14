@@ -1,10 +1,15 @@
 # Mobile robot with telemetry (STM32 + ESP32)
+  
+### 💻 Used tools:
+![C](https://img.shields.io/badge/-%2300599C.svg?style=flat&logo=c&logoColor=white)
+![Makefile](https://img.shields.io/badge/-%23A42E2B?style=flat&logo=gnu&logoColor=white)
+<img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vscode/vscode-original.svg" height="20" alt="VS Code">
+![STM32](https://img.shields.io/badge/-03234B?style=flat&logo=STMicroelectronics&logoColor=white)
+![ESP32](https://img.shields.io/badge/-black?style=flat&logo=Espressif&logoColor=#E7352C)
+![Python](https://img.shields.io/badge/-3670A0?style=flat&logo=python&logoColor=ffdd54)
 
-[![CI](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml/badge.svg)](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml)
-[![CD](https://github.com/pkazior0/robot-project/actions/workflows/release.yml/badge.svg)](https://github.com/pkazior0/robot-project/actions/workflows/release.yml)
-![Python](https://shields.io)
-![C](https://shields.io)
-
+[![CI](https://img.shields.io/github/actions/workflow/status/pkazior0/robot-project/ci.yml?label=CI&logo=github)](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml)
+[![CD](https://img.shields.io/github/actions/workflow/status/pkazior0/robot-project/release.yml?label=CD&logo=github)](https://github.com/pkazior0/robot-project/actions/workflows/release.yml)
 
 
 Two-wheel differential-drive robot built as an embedded portfolio project.
@@ -41,7 +46,7 @@ measured and documented step by step.
 | --------------|-------------------------------------------------------|
 | src/common/   | clock, systick, gpio, pins                            |
 | src/drivers/  | uart, motor (TIM2 PWM), encoder (TIM3 input capture)  |
-| src/app/      | pid (pure C, no registers)                            |
+| src/app/      | pid, cmd (pure C)                                    |
 | tools/        | pwm_plot.py, pid_plot.py                              |
 | docs/         | measurements, plots, decision log                     |
 | tests         | Unit tests on PC                                      |
@@ -52,6 +57,7 @@ measured and documented step by step.
 make all        # build/robot.elf and robot.bin
 make flash      # flash with st-flash
 make full       # format + cppcheck + build
+make test       # start unit tests
 ```
 
 Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `STM32_drivers/`.
