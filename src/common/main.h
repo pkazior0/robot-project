@@ -11,5 +11,6 @@
 #include "pid.h"
 #include "watchdog.h"
 #include "cmd.h"
+#include "robot.h"
 
 #endif /* MAIN_H */
