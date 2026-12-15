@@ -110,11 +110,28 @@ const gpio_cfg_t BATTERY_CHECK = { .port = GPIOA,
                                    .pull = GPIO_PULL_NONE,
                                    .af = 0U };
 
+// ULTRASONIC
+const gpio_cfg_t US_TRIG = { .port = GPIOB,
+                             .pin = 10U,
+                             .mode = GPIO_MODE_OUTPUT,
+                             .otype = GPIO_OTYPE_PUSH_PULL,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_NONE,
+                             .af = 0U };
+const gpio_cfg_t US_ECHO = { .port = GPIOA,
+                             .pin = 8U,
+                             .mode = GPIO_MODE_AF,
+                             .otype = GPIO_OTYPE_PUSH_PULL,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_NONE,
+                             .af = 1U };
+
 // list of pins to initialize
-static const gpio_cfg_t *const s_all_pins[] = { &PIN_LED,      &UART2_TX,  &UART2_RX,  &MOT_L_PWM,
-                                                &MOT_R_PWM,    &MOT_L_IN1, &MOT_L_IN2, &MOT_R_IN3,
-                                                &MOT_R_IN4,    &ENC_L,     &ENC_R,     &USER_BUTTON,
-                                                &BATTERY_CHECK };
+static const gpio_cfg_t *const s_all_pins[] = { &PIN_LED,       &UART2_TX,  &UART2_RX,
+                                                &MOT_L_PWM,     &MOT_R_PWM, &MOT_L_IN1,
+                                                &MOT_L_IN2,     &MOT_R_IN3, &MOT_R_IN4,
+                                                &ENC_L,         &ENC_R,     &USER_BUTTON,
+                                                &BATTERY_CHECK, &US_TRIG,   &US_ECHO };
 
 void gpio_init(void)
 {

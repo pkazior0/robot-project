@@ -19,6 +19,9 @@ extern const gpio_cfg_t ENC_R;
 extern const gpio_cfg_t USER_BUTTON;
 extern const gpio_cfg_t BATTERY_CHECK;
 
+extern const gpio_cfg_t US_TRIG;
+extern const gpio_cfg_t US_ECHO;
+
 void gpio_init(void);
 
 #endif /* PINS_H */

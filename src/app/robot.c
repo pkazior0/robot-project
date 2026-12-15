@@ -6,6 +6,7 @@
 #include "systick.h"
 #include "uart.h"
 #include "battery.h"
+#include "ultrasonic.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -25,6 +26,9 @@
 #define BAT_LOW_MV 7000U // below this for BAT_LOW_MS -> FAULT
 #define BAT_OK_MV 7100U // "r" is accepted only above this (hysteresis)
 #define BAT_LOW_MS 2000U // short drops (motors starting) are ignored
+
+// Obstacle in front (HC-SR04)
+#define OBSTACLE_CM 15U // minimum distance
 
 // --------------- STATE MACHINE
 typedef enum {
@@ -137,6 +141,19 @@ static void set_targets(float left, float right)
     s_target_r = right;
 }
 
+// True if the wheels move forward
+static bool is_forward(float left, float right)
+{
+    return (left + right) > 0.0f;
+}
+
+// True if there is something closer than OBSTACLE_CM
+static bool obstacle_ahead(void)
+{
+    uint32_t cm = ultrasonic_get_cm();
+    return (cm == ULTRA_NO_DATA) || (cm < OBSTACLE_CM);
+}
+
 // What to do with one complete command, depending on the state
 static void handle_command(const cmd_t *cmd, uint32_t now)
 {
@@ -160,6 +177,15 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
     s_last_cmd_ms = now; // a good command: the fail-safe timer starts again
 
     if (cmd->type == CMD_SPEED) {
+        // forward into an obstacle: refuse (backwards and turning are still allowed)
+        if (is_forward((float)cmd->l_rpm, (float)cmd->r_rpm) && obstacle_ahead()) {
+            uart_puts("OBSTACLE: forward blocked\r\n");
+            if (s_state == ROBOT_DRIVE) {
+                change_state(ROBOT_IDLE, "obstacle");
+            }
+            return;
+        }
+
         set_targets((float)cmd->l_rpm, (float)cmd->r_rpm);
         bool moving = !is_zero(s_target_l) || !is_zero(s_target_r);
 
@@ -226,6 +252,12 @@ static bool stall_check(uint32_t *stall_ms, float duty, float measured, uint32_t
 // DRIVE state: speed PI for both wheels, stall check, log
 static void drive_step(uint32_t now, uint32_t dt_ms)
 {
+    // obstacle appeared while driving forward: stop at once
+    if (is_forward(s_target_l, s_target_r) && obstacle_ahead()) {
+        change_state(ROBOT_IDLE, "obstacle");
+        return;
+    }
+
     const float dt = (float)dt_ms / 1000.0f;
     const float meas_l = (float)encoder_get_rpm(ENC_LEFT);
     const float meas_r = (float)encoder_get_rpm(ENC_RIGHT);
@@ -271,6 +303,7 @@ void robot_init(void)
     s_last_cmd_ms = millis();
     uart_puts("ready: v <rpm> | v <left> <right> | s | r\r\n");
     battery_init();
+    ultrasonic_init();
 }
 
 bool robot_update(uint32_t now)
@@ -278,6 +311,7 @@ bool robot_update(uint32_t now)
     static uint32_t last = 0U; // time of the previous control step
 
     read_commands(now);
+    ultrasonic_update(now);
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step

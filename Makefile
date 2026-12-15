@@ -72,6 +72,7 @@ cppcheck:
 	--suppress=missingIncludeSystem \
 	--suppress=unusedFunction \
 	--suppress=staticFunction \
+	--suppress=normalCheckLevelMaxBranches \
 	-D__GNUC__ \
 	$(INCLUDES) \
 	$(C_DEFS) \
