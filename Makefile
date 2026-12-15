@@ -102,8 +102,10 @@ test:
 	$(TEST_CC) -std=c11 -I tests/unity -c tests/unity/unity.c -o build/test/unity.o
 	$(TEST_CC) $(TEST_FLAGS) tests/test_pid.c src/app/pid.c build/test/unity.o -o build/test/test_pid
 	$(TEST_CC) $(TEST_FLAGS) tests/test_cmd.c src/app/cmd.c build/test/unity.o -o build/test/test_cmd
+	$(TEST_CC) $(TEST_FLAGS) tests/test_heading.c src/app/heading.c build/test/unity.o -o build/test/test_heading
 	./build/test/test_pid
 	./build/test/test_cmd
+	./build/test/test_heading
 
 # shell command to get into container
 # docker run --rm -it --user root -v "$(pwd)":/workspace -w /workspace pkazior0/stm32l476rg:latest /bin/bash
