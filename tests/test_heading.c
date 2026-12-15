@@ -1,4 +1,4 @@
-// Unit tests for src/app/heading.c, run on PC (gcc), no hardware needed.
+// Unit tests for src/app/heading.c, run on PC (gcc)
 
 #include "heading.h"
 #include "unity/unity.h"

@@ -10,6 +10,7 @@
 #include "i2c.h"
 #include "mpu6050.h"
 #include "heading.h"
+#include "steer.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -60,9 +61,14 @@ static uint32_t s_stall_ms_r = 0U;
 static uint32_t s_last_cmd_ms = 0U; // time of the last good command
 static cmd_parser_t s_parser;
 
+// heading variables
 static heading_t s_heading; // robot angle from the gyro
 static bool s_gyro_ok = false; // MPU6050 found at start
 static uint32_t s_gyro_last_ms = 0U; // time of the previous gyro sample
+
+// steering variables
+static bool s_straight = false; // both wheels the same speed: hold the heading
+static float s_hold_deg = 0.0f; // heading to hold while driving straight
 
 // battery check variables
 static uint32_t s_bat_mv = 0U; // last battery voltage
@@ -94,6 +100,7 @@ static void stop_all(void)
     pid_reset(&s_pid_r);
     s_stall_ms_l = 0U;
     s_stall_ms_r = 0U;
+    s_straight = false;
 }
 
 // MAIN STATE MACHINE FUNCTION
@@ -200,6 +207,13 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
         set_targets((float)cmd->l_rpm, (float)cmd->r_rpm);
         bool moving = !is_zero(s_target_l) || !is_zero(s_target_r);
 
+        // straight driving starts now: remember the heading to hold
+        bool straight = moving && (cmd->l_rpm == cmd->r_rpm);
+        if (straight && !s_straight) { // save angle only on start of straight move
+            s_hold_deg = heading_get_deg(&s_heading);
+        }
+        s_straight = straight;
+
         if ((s_state == ROBOT_IDLE) && moving) {
             change_state(ROBOT_DRIVE, "command v");
         } else if ((s_state == ROBOT_DRIVE) && !moving) {
@@ -273,13 +287,20 @@ static void drive_step(uint32_t now, uint32_t dt_ms)
     const float meas_l = (float)encoder_get_rpm(ENC_LEFT);
     const float meas_r = (float)encoder_get_rpm(ENC_RIGHT);
 
-    const float duty_l =
-        drive_wheel(&s_pid_l, MOTOR_LEFT, PID_L_A, PID_L_B, s_target_l, meas_l, dt);
-    const float duty_r =
-        drive_wheel(&s_pid_r, MOTOR_RIGHT, PID_R_A, PID_R_B, s_target_r, meas_r, dt);
+    // driving straight: correct the wheel speeds with the gyro
+    float target_l = s_target_l;
+    float target_r = s_target_r;
+    if (s_straight && s_gyro_ok) {
+        const float corr = steer_correction(s_hold_deg, heading_get_deg(&s_heading));
+        target_l = s_target_l - corr;
+        target_r = s_target_r + corr;
+    }
 
-    log_pid("PIDL", now, s_target_l, meas_l, duty_l);
-    log_pid("PIDR", now, s_target_r, meas_r, duty_r);
+    const float duty_l = drive_wheel(&s_pid_l, MOTOR_LEFT, PID_L_A, PID_L_B, target_l, meas_l, dt);
+    const float duty_r = drive_wheel(&s_pid_r, MOTOR_RIGHT, PID_R_A, PID_R_B, target_r, meas_r, dt);
+
+    log_pid("PIDL", now, target_l, meas_l, duty_l);
+    log_pid("PIDR", now, target_r, meas_r, duty_r);
 
     if (stall_check(&s_stall_ms_l, duty_l, meas_l, dt_ms)) {
         change_state(ROBOT_FAULT, "left wheel stalled");
@@ -372,20 +393,6 @@ bool robot_update(uint32_t now)
     read_commands(now);
     ultrasonic_update(now);
     gyro_update(now);
-
-    // heading every 200 ms (test)
-    static uint32_t last_head = 0U;
-    if ((now - last_head) >= 200U) {
-        last_head = now;
-        int32_t deg = (int32_t)heading_get_deg(&s_heading);
-        uart_puts("HEADING ");
-        if (deg < 0) {
-            uart_puts("-");
-            deg = -deg;
-        }
-        uart_put_u32((uint32_t)deg);
-        uart_puts(" deg\r\n");
-    }
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step
