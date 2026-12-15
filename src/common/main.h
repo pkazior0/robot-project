@@ -12,5 +12,6 @@
 #include "watchdog.h"
 #include "cmd.h"
 #include "robot.h"
+#include "battery.h"
 
 #endif /* MAIN_H */

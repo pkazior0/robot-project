@@ -5,6 +5,7 @@
 #include "pid.h"
 #include "systick.h"
 #include "uart.h"
+#include "battery.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -19,6 +20,11 @@
 // Stalled wheel: high PWM, but the encoder sees no movement
 #define STALL_DUTY 500.0f // permille
 #define STALL_MS 500U // how long it must last
+
+// Battery: 2 cells, 3.5 V per cell minimum
+#define BAT_LOW_MV 7000U // below this for BAT_LOW_MS -> FAULT
+#define BAT_OK_MV 7100U // "r" is accepted only above this (hysteresis)
+#define BAT_LOW_MS 2000U // short drops (motors starting) are ignored
 
 // --------------- STATE MACHINE
 typedef enum {
@@ -42,6 +48,10 @@ static uint32_t s_stall_ms_l = 0U; // how long wheel is stalled
 static uint32_t s_stall_ms_r = 0U;
 static uint32_t s_last_cmd_ms = 0U; // time of the last good command
 static cmd_parser_t s_parser;
+
+// battery check variables
+static uint32_t s_bat_mv = 0U; // last battery voltage
+static uint32_t s_bat_low_ms = 0U; // how long the battery has been too low
 
 // Name of a state for the log
 static const char *state_name(robot_state_t state)
@@ -137,7 +147,9 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
 
     // In FAULT only "r" is accepted
     if (s_state == ROBOT_FAULT) {
-        if (cmd->type == CMD_RESET) {
+        if ((cmd->type == CMD_RESET) && (s_bat_mv < BAT_OK_MV)) {
+            uart_puts("FAULT: battery still low\r\n");
+        } else if (cmd->type == CMD_RESET) {
             change_state(ROBOT_IDLE, "fault cleared");
         } else {
             uart_puts("FAULT: send r first\r\n");
@@ -233,6 +245,22 @@ static void drive_step(uint32_t now, uint32_t dt_ms)
     }
 }
 
+// Measure the battery. Too low for BAT_LOW_MS -> FAULT.
+static void battery_check(uint32_t dt_ms)
+{
+    s_bat_mv = battery_read_mv();
+
+    if (s_bat_mv < BAT_LOW_MV) {
+        s_bat_low_ms += dt_ms; // too low: count how long
+    } else {
+        s_bat_low_ms = 0U; // OK again: start from zero
+    }
+
+    if ((s_bat_low_ms >= BAT_LOW_MS) && (s_state != ROBOT_FAULT)) {
+        change_state(ROBOT_FAULT, "battery low");
+    }
+}
+
 void robot_init(void)
 {
     motor_init();
@@ -242,6 +270,7 @@ void robot_init(void)
     s_state = ROBOT_IDLE;
     s_last_cmd_ms = millis();
     uart_puts("ready: v <rpm> | v <left> <right> | s | r\r\n");
+    battery_init();
 }
 
 bool robot_update(uint32_t now)
@@ -255,6 +284,8 @@ bool robot_update(uint32_t now)
     }
     const uint32_t dt_ms = now - last;
     last = now;
+
+    battery_check(dt_ms);
 
     switch (s_state) {
     case ROBOT_IDLE:
