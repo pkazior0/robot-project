@@ -126,12 +126,28 @@ const gpio_cfg_t US_ECHO = { .port = GPIOA,
                              .pull = GPIO_PULL_NONE,
                              .af = 1U };
 
+// I2C
+const gpio_cfg_t I2C_SCL = { .port = GPIOB,
+                             .pin = 8U,
+                             .mode = GPIO_MODE_AF,
+                             .otype = GPIO_OTYPE_OPEN_DRAIN,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_NONE,
+                             .af = 4U };
+const gpio_cfg_t I2C_SDA = { .port = GPIOB,
+                             .pin = 9U,
+                             .mode = GPIO_MODE_AF,
+                             .otype = GPIO_OTYPE_OPEN_DRAIN,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_NONE,
+                             .af = 4U };
+
 // list of pins to initialize
-static const gpio_cfg_t *const s_all_pins[] = { &PIN_LED,       &UART2_TX,  &UART2_RX,
-                                                &MOT_L_PWM,     &MOT_R_PWM, &MOT_L_IN1,
-                                                &MOT_L_IN2,     &MOT_R_IN3, &MOT_R_IN4,
-                                                &ENC_L,         &ENC_R,     &USER_BUTTON,
-                                                &BATTERY_CHECK, &US_TRIG,   &US_ECHO };
+static const gpio_cfg_t *const s_all_pins[] = {
+    &PIN_LED,       &UART2_TX,  &UART2_RX,  &MOT_L_PWM, &MOT_R_PWM, &MOT_L_IN1,
+    &MOT_L_IN2,     &MOT_R_IN3, &MOT_R_IN4, &ENC_L,     &ENC_R,     &USER_BUTTON,
+    &BATTERY_CHECK, &US_TRIG,   &US_ECHO,   &I2C_SCL,   &I2C_SDA
+};
 
 void gpio_init(void)
 {

@@ -22,6 +22,9 @@ extern const gpio_cfg_t BATTERY_CHECK;
 extern const gpio_cfg_t US_TRIG;
 extern const gpio_cfg_t US_ECHO;
 
+extern const gpio_cfg_t I2C_SCL;
+extern const gpio_cfg_t I2C_SDA;
+
 void gpio_init(void);
 
 #endif /* PINS_H */

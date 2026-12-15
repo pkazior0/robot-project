@@ -13,5 +13,6 @@
 #include "cmd.h"
 #include "robot.h"
 #include "battery.h"
+#include "i2c.h"
 
 #endif /* MAIN_H */
