@@ -7,6 +7,8 @@
 #include "uart.h"
 #include "battery.h"
 #include "ultrasonic.h"
+#include "i2c.h"
+#include "mpu6050.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -304,6 +306,12 @@ void robot_init(void)
     uart_puts("ready: v <rpm> | v <left> <right> | s | r\r\n");
     battery_init();
     ultrasonic_init();
+    i2c_init();
+    if (mpu6050_init()) {
+        uart_puts("MPU6050 OK\r\n");
+    } else {
+        uart_puts("MPU6050 NOT FOUND\r\n");
+    }
 }
 
 bool robot_update(uint32_t now)
@@ -312,6 +320,25 @@ bool robot_update(uint32_t now)
 
     read_commands(now);
     ultrasonic_update(now);
+
+    // gyro Z every 200 ms (test)
+    static uint32_t last_gyro = 0U;
+    if ((now - last_gyro) >= 200U) {
+        last_gyro = now;
+        int16_t gz = 0;
+        if (mpu6050_read_gyro_z(&gz)) {
+            int32_t value = gz;
+            uart_puts("GZ ");
+            if (value < 0) {
+                uart_puts("-");
+                value = -value;
+            }
+            uart_put_u32((uint32_t)value);
+            uart_puts("\r\n");
+        } else {
+            uart_puts("GZ read error\r\n");
+        }
+    }
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step
