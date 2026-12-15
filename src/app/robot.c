@@ -9,6 +9,7 @@
 #include "ultrasonic.h"
 #include "i2c.h"
 #include "mpu6050.h"
+#include "heading.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -32,6 +33,10 @@
 // Obstacle in front (HC-SR04)
 #define OBSTACLE_CM 15U // minimum distance
 
+// Gyro heading
+#define GYRO_CAL_SAMPLES 500U // 500 samples, 2 ms apart = 1 s
+#define GYRO_PERIOD_MS 10U // heading update every 10 ms
+
 // --------------- STATE MACHINE
 typedef enum {
     ROBOT_IDLE = 0, // waiting for a command
@@ -54,6 +59,10 @@ static uint32_t s_stall_ms_l = 0U; // how long wheel is stalled
 static uint32_t s_stall_ms_r = 0U;
 static uint32_t s_last_cmd_ms = 0U; // time of the last good command
 static cmd_parser_t s_parser;
+
+static heading_t s_heading; // robot angle from the gyro
+static bool s_gyro_ok = false; // MPU6050 found at start
+static uint32_t s_gyro_last_ms = 0U; // time of the previous gyro sample
 
 // battery check variables
 static uint32_t s_bat_mv = 0U; // last battery voltage
@@ -295,6 +304,46 @@ static void battery_check(uint32_t dt_ms)
     }
 }
 
+// Measure the gyro bias. The robot MUST stand still for 1 s
+static void gyro_calibrate(void)
+{
+    uart_puts("gyro calibration, do not move the robot...\r\n");
+
+    for (uint32_t i = 0U; i < GYRO_CAL_SAMPLES; i++) {
+        int16_t gz = 0;
+        if (mpu6050_read_gyro_z(&gz)) {
+            heading_cal_add(&s_heading, gz);
+        }
+        delay_ms(2U);
+    }
+    heading_cal_finish(&s_heading);
+    s_gyro_last_ms = millis(); // the angle is counted from now on
+
+    uart_puts("gyro bias: ");
+    int32_t bias = (int32_t)s_heading.bias;
+    if (bias < 0) {
+        uart_puts("-");
+        bias = -bias;
+    }
+    uart_put_u32((uint32_t)bias);
+    uart_puts("\r\n");
+}
+
+// Read the gyro and add the rotation to the heading, every 10 ms
+static void gyro_update(uint32_t now)
+{
+    if (!s_gyro_ok || ((now - s_gyro_last_ms) < GYRO_PERIOD_MS)) {
+        return;
+    }
+    const float dt = (float)(now - s_gyro_last_ms) / 1000.0f;
+    s_gyro_last_ms = now;
+
+    int16_t gz = 0;
+    if (mpu6050_read_gyro_z(&gz)) {
+        heading_update(&s_heading, gz, dt);
+    }
+}
+
 void robot_init(void)
 {
     motor_init();
@@ -307,8 +356,10 @@ void robot_init(void)
     battery_init();
     ultrasonic_init();
     i2c_init();
-    if (mpu6050_init()) {
-        uart_puts("MPU6050 OK\r\n");
+    heading_init(&s_heading);
+    s_gyro_ok = mpu6050_init();
+    if (s_gyro_ok) {
+        gyro_calibrate();
     } else {
         uart_puts("MPU6050 NOT FOUND\r\n");
     }
@@ -320,24 +371,20 @@ bool robot_update(uint32_t now)
 
     read_commands(now);
     ultrasonic_update(now);
+    gyro_update(now);
 
-    // gyro Z every 200 ms (test)
-    static uint32_t last_gyro = 0U;
-    if ((now - last_gyro) >= 200U) {
-        last_gyro = now;
-        int16_t gz = 0;
-        if (mpu6050_read_gyro_z(&gz)) {
-            int32_t value = gz;
-            uart_puts("GZ ");
-            if (value < 0) {
-                uart_puts("-");
-                value = -value;
-            }
-            uart_put_u32((uint32_t)value);
-            uart_puts("\r\n");
-        } else {
-            uart_puts("GZ read error\r\n");
+    // heading every 200 ms (test)
+    static uint32_t last_head = 0U;
+    if ((now - last_head) >= 200U) {
+        last_head = now;
+        int32_t deg = (int32_t)heading_get_deg(&s_heading);
+        uart_puts("HEADING ");
+        if (deg < 0) {
+            uart_puts("-");
+            deg = -deg;
         }
+        uart_put_u32((uint32_t)deg);
+        uart_puts(" deg\r\n");
     }
 
     if ((now - last) < CONTROL_MS) {
