@@ -25,6 +25,9 @@ extern const gpio_cfg_t US_ECHO;
 extern const gpio_cfg_t I2C_SCL;
 extern const gpio_cfg_t I2C_SDA;
 
+extern const gpio_cfg_t LINK_TX;
+extern const gpio_cfg_t LINK_RX;
+
 void gpio_init(void);
 
 #endif /* PINS_H */
