@@ -97,7 +97,29 @@ static cmd_t parse_speed(const char *line, uint32_t i)
     return cmd;
 }
 
-// Parse one complete line, "v 120 80", "v 100", "s" or "r"
+// "t xx" or "t -xx"
+static cmd_t parse_turn(const char *line, uint32_t i)
+{
+    cmd_t cmd = { .type = CMD_INVALID, .l_rpm = 0, .r_rpm = 0, .angle = 0 };
+    int32_t angle = 0;
+
+    i = skip_spaces(line, i);
+    if (!read_number(line, &i, &angle)) {
+        return cmd; // "t" without a number, or not a number
+    }
+    if (line[skip_spaces(line, i)] != '\0') {
+        return cmd; // something after the number
+    }
+    if ((angle < -CMD_ANGLE_LIMIT) || (angle > CMD_ANGLE_LIMIT)) {
+        return cmd;
+    }
+
+    cmd.type = CMD_TURN;
+    cmd.angle = angle;
+    return cmd;
+}
+
+// Parse one complete line, "v 120 80", "v 100", "s", "r" or "t 90"
 static cmd_t parse_line(const char *line)
 {
     cmd_t cmd = { .type = CMD_INVALID, .l_rpm = 0, .r_rpm = 0 };
@@ -124,6 +146,11 @@ static cmd_t parse_line(const char *line)
         return parse_speed(line, i + 1U);
     }
 
+    // "t ..." = turn: the letter t and a space behind it
+    if ((line[i] == 't') && (line[i + 1U] == ' ')) {
+        return parse_turn(line, i + 1U);
+    }
+
     return cmd; // unknown command
 }
 
@@ -141,6 +168,7 @@ bool cmd_feed(cmd_parser_t *p, char c, cmd_t *out)
             out->type = CMD_INVALID;
             out->l_rpm = 0;
             out->r_rpm = 0;
+            out->angle = 0;
             return true; // too long line: report it as invalid
         }
         if (len == 0U) {

@@ -20,7 +20,7 @@ CPPCHECK = cppcheck
 
 FORMAT = clang-format
 
-CFLAGS = $(MCU_FLAGS) $(C_DEFS) -Og -Wall -Wextra -g -ffunction-sections -fdata-sections $(INCLUDES)
+CFLAGS = $(MCU_FLAGS) $(C_DEFS) -Og -Wall -Wextra -g -ffunction-sections -fdata-sections -MMD -MP $(INCLUDES)
 ASFLAGS = $(MCU_FLAGS) -g $(INCLUDES)
 LDFLAGS = $(MCU_FLAGS) -T STM32_drivers/STM32L476xx_FLASH.ld -specs=nano.specs -specs=nosys.specs \
           -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map
@@ -108,6 +108,8 @@ test:
 	./build/test/test_cmd
 	./build/test/test_heading
 	./build/test/test_steer
+
+-include $(OBJS:.o=.d)
 
 # shell command to get into container
 # docker run --rm -it --user root -v "$(pwd)":/workspace -w /workspace pkazior0/stm32l476rg:latest /bin/bash

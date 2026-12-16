@@ -11,6 +11,7 @@
 #include "mpu6050.h"
 #include "heading.h"
 #include "steer.h"
+#include "pins.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -69,6 +70,14 @@ static uint32_t s_gyro_last_ms = 0U; // time of the previous gyro sample
 // steering variables
 static bool s_straight = false; // both wheels the same speed: hold the heading
 static float s_hold_deg = 0.0f; // heading to hold while driving straight
+
+// TURN by an angle: "t 90" (left), "t -90" (right)
+#define TURN_TIMEOUT_MS 3000U // the turn takes longer -> stop
+
+static bool s_turning = false; // a turn is running
+static float s_turn_target_deg = 0.0f; // heading to reach
+static bool s_turn_left = true; // direction of the turn
+static uint32_t s_turn_start_ms = 0U; // for the timeout
 
 // battery check variables
 static uint32_t s_bat_mv = 0U; // last battery voltage
@@ -172,6 +181,59 @@ static bool obstacle_ahead(void)
     return (cm == ULTRA_NO_DATA) || (cm < OBSTACLE_CM);
 }
 
+static void turn_start(float angle_deg)
+{
+    if (!s_gyro_ok) {
+        uart_puts("TURN: no gyro\r\n");
+        return;
+    }
+    s_turn_target_deg = heading_get_deg(&s_heading) + angle_deg;
+    s_turn_left = (angle_deg > 0.0f);
+    s_turn_start_ms = millis();
+    s_straight = false;
+    if (s_state != ROBOT_DRIVE) {
+        change_state(ROBOT_DRIVE, "turn");
+    }
+    s_turning = true;
+}
+
+// Every control step: set the wheel speeds, stop at the target
+static void turn_step(uint32_t now)
+{
+    if (!s_turning) {
+        return;
+    }
+    if (s_state != ROBOT_DRIVE) {
+        s_turning = false; // stopped by fault or command s
+        return;
+    }
+
+    const float heading = heading_get_deg(&s_heading);
+
+    if (turn_done(s_turn_target_deg, heading, s_turn_left)) {
+        s_turning = false;
+        change_state(ROBOT_IDLE, "turn done");
+        int32_t err = (int32_t)(heading - s_turn_target_deg);
+        uart_puts("TURN: error ");
+        if (err < 0) {
+            uart_puts("-");
+            err = -err;
+        }
+        uart_put_u32((uint32_t)err);
+        uart_puts(" deg\r\n");
+        return;
+    }
+    if ((now - s_turn_start_ms) > TURN_TIMEOUT_MS) {
+        s_turning = false;
+        change_state(ROBOT_IDLE, "turn timeout");
+        return;
+    }
+
+    s_last_cmd_ms = now; // one "t" command
+    const float speed = turn_speed(s_turn_target_deg, heading);
+    set_targets(-speed, speed); // left wheel back, right wheel forward = turn left
+}
+
 // What to do with one complete command, depending on the state
 static void handle_command(const cmd_t *cmd, uint32_t now)
 {
@@ -193,6 +255,7 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
     }
 
     s_last_cmd_ms = now; // a good command: the fail-safe timer starts again
+    s_turning = false; // a new command cancels the turn
 
     if (cmd->type == CMD_SPEED) {
         // forward into an obstacle: refuse (backwards and turning are still allowed)
@@ -219,6 +282,8 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
         } else if ((s_state == ROBOT_DRIVE) && !moving) {
             change_state(ROBOT_IDLE, "speed 0");
         }
+    } else if (cmd->type == CMD_TURN) {
+        turn_start((float)cmd->angle);
     } else if (cmd->type == CMD_STOP) {
         if (s_state == ROBOT_DRIVE) {
             change_state(ROBOT_IDLE, "command s");
@@ -364,6 +429,59 @@ static void gyro_update(uint32_t now)
         heading_update(&s_heading, gz, dt);
     }
 }
+/*
+
+
+
+
+
+
+*/
+// ---- TEST: USER_BUTTON -> drive straight 1 m, then stop
+#define TEST_RPM 100.0f
+#define TEST_DIST_MM 1000.0f
+#define WHEEL_DIAMETER_MM 65.0f // MEASURE your wheel!
+
+static void button_test(uint32_t now, uint32_t dt_ms)
+{
+    static bool was_pressed = false;
+    static bool running = false;
+    static float dist_mm = 0.0f;
+
+    const bool pressed = (GPIOC->IDR & (1UL << 13U)) == 0U; // pressed = 0 V
+
+    if (pressed && !was_pressed && (s_state == ROBOT_IDLE)) {
+        turn_start(90.0f);
+    }
+    was_pressed = pressed;
+
+    if (!running) {
+        return;
+    }
+    if (s_state != ROBOT_DRIVE) {
+        running = false; // stopped by obstacle, fault or command s
+        return;
+    }
+
+    s_last_cmd_ms = now; // no cable = no commands: keep the fail-safe quiet
+
+    // distance += revolutions per second * time * wheel circumference
+    const float rpm = (float)(encoder_get_rpm(ENC_LEFT) + encoder_get_rpm(ENC_RIGHT)) / 2.0f;
+    dist_mm += (rpm / 60.0f) * ((float)dt_ms / 1000.0f) * (3.14159f * WHEEL_DIAMETER_MM);
+
+    if (dist_mm >= TEST_DIST_MM) {
+        running = false;
+        change_state(ROBOT_IDLE, "button test: 1 m done");
+    }
+}
+/*
+
+
+
+
+
+
+*/
 
 void robot_init(void)
 {
@@ -401,6 +519,8 @@ bool robot_update(uint32_t now)
     last = now;
 
     battery_check(dt_ms);
+    button_test(now, dt_ms);
+    turn_step(now);
 
     switch (s_state) {
     case ROBOT_IDLE:

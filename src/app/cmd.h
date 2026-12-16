@@ -9,15 +9,18 @@
 //   "v 120 80"   left 120 rpm, right 80 rpm
 //   "s"          stop
 //   "r"          reset fault
+//   "t 90/-90"   turn angle
 
 #define CMD_LINE_MAX 24U  // cmd buffer
 #define CMD_RPM_LIMIT 200 // above -> CMD_INVALID
+#define CMD_ANGLE_LIMIT 360 // turn angle limit
 
 // command type
 typedef enum {
     CMD_SPEED = 0,  // l_rpm, r_rpm are valid
     CMD_STOP,
     CMD_RESET,      // "r": clear a fault
+    CMD_TURN,       // "t": angle is valid
     CMD_INVALID,    // unknown command
 } cmd_type_t;
 
@@ -26,6 +29,7 @@ typedef struct {
     cmd_type_t type;
     int32_t l_rpm;
     int32_t r_rpm;
+    int32_t angle;  // turn angle [deg] + = left
 } cmd_t;
 
 // command parser structure
