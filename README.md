@@ -14,13 +14,13 @@
 
 Two-wheel differential-drive robot built as an embedded portfolio project.
 Bare-metal C on STM32 (registers only, no HAL), closed-loop wheel speed control,
-measured and documented step by step.
+measured and documented step by step. CI/CD and unit tests implemented.
 
 <div align="center">
   
   <img src="docs/robot.jpg" alt="robot" width="60%" />\
 
-  <img src="docs/robot_1st.gif" alt="gif" height="300px" />
+  <img src="docs/square_demo.gif" alt="gif" height="300px" />
   
 </div>
 
@@ -44,22 +44,24 @@ measured and documented step by step.
 
 | Directory     | Description                                           |
 | --------------|-------------------------------------------------------|
-| src/common/   | clock, systick, gpio, pins                            |
-| src/drivers/  | uart, motor (TIM2 PWM), encoder (TIM3 input capture)  |
-| src/app/      | pid, cmd, robot (pure C)                              |
+| src/common/   | clock, systick, gpio, pins, watchdog                  |
+| src/drivers/  | uart, motor (TIM2 PWM), encoder (TIM3 input capture), battery (ADC), I2C and MPU6050, ultrasonic (HC-SR04)    |
+| src/app/      | pid, cmd, robot, heading, steer (pure C)              |
 | tools/        | pwm_plot.py, pid_plot.py                              |
-| docs/         | measurements, plots, decision log                     |
+| docs/         | measurements, plots, decision log, photos, videos     |
 | tests         | Unit tests on PC                                      |
 
 # List of UART commands to control the robot
 
-| Command     | Reaction                                       |
-| ------------|------------------------------------------------|
-| "v 100"     | move forward 100 rpm both wheels               |
-| "v -80"     | move backward 80rpm both wheels                |
-| "v 120 90"  | move forward left wheel 120 rpm, right 90 rpm  |
-| "s"         | stop command                                   |
-| "r"         | reset fault (only in FAULT state)              |
+| Command         | Reaction                                       |
+| ----------------|------------------------------------------------|
+| "v <rpm>"       | move forward x rpm both wheels                 |
+| "v -<rpm>"      | move backward x rpm both wheels                |
+| "v <rpm> <rpm>" | move forward left wheel x rpm, right y rpm     |
+| "s"             | stop command                                   |
+| "r"             | reset fault (only in FAULT state)              |
+| "t <deg>"       | turn robot x degrees left                      |
+| "t -<deg>"      | turn robot x degrees right                     |
 
 
 # Safety
@@ -85,7 +87,8 @@ Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `ST
 - [x] Run release version (CD)
 - [x] IWDG watchdog, fail-safe (no command for X ms → stop)
 - [x] State machine
-- [ ] MPU6050 gyro, heading control, state machine
+- [x] MPU6050 gyro, heading control straight
+- [x] Turning heading
 - [ ] STM32 ↔ ESP32 protocol (frame + CRC16, unit tests), UART with DMA
 - [ ] ESP32: FreeRTOS tasks, WiFi, MQTT, web control
 - [ ] Dashboard: Mosquitto, InfluxDB, Grafana
