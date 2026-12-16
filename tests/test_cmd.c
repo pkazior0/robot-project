@@ -169,6 +169,44 @@ static void test_too_long_line_is_invalid_and_parser_recovers(void)
     TEST_ASSERT_EQUAL_INT32(40, cmd.l_rpm);
 }
 
+// turn commands
+static void test_turn_left(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("t 90\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_TURN, cmd.type);
+    TEST_ASSERT_EQUAL_INT32(90, cmd.angle);
+}
+
+static void test_turn_right(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("t -45\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_TURN, cmd.type);
+    TEST_ASSERT_EQUAL_INT32(-45, cmd.angle);
+}
+
+static void test_turn_without_number(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("t \n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
+static void test_turn_out_of_range(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("t 400\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
+static void test_turn_two_numbers_invalid(void)
+{
+    cmd_t cmd;
+    TEST_ASSERT_TRUE(feed_str("t 90 10\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -190,6 +228,12 @@ int main(void)
     RUN_TEST(test_too_long_line_is_invalid_and_parser_recovers);
     RUN_TEST(test_reset);
     RUN_TEST(test_reset_with_extra_text_is_invalid);
+
+    RUN_TEST(test_turn_left);
+    RUN_TEST(test_turn_right);
+    RUN_TEST(test_turn_without_number);
+    RUN_TEST(test_turn_out_of_range);
+    RUN_TEST(test_turn_two_numbers_invalid);
 
     return UNITY_END();
 }
