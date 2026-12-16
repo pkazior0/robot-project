@@ -12,6 +12,7 @@
 #include "heading.h"
 #include "steer.h"
 #include "pins.h"
+#include "link.h"
 
 // y = Ax+B for feedforward in pid
 #define PID_L_A 3.0f
@@ -61,6 +62,7 @@ static uint32_t s_stall_ms_l = 0U; // how long wheel is stalled
 static uint32_t s_stall_ms_r = 0U;
 static uint32_t s_last_cmd_ms = 0U; // time of the last good command
 static cmd_parser_t s_parser;
+static cmd_parser_t s_link_parser; // commands from ESP32
 
 // heading variables
 static heading_t s_heading; // robot angle from the gyro
@@ -291,7 +293,8 @@ static void handle_command(const cmd_t *cmd, uint32_t now)
     }
 }
 
-// Read all received chars and handle complete commands
+// Read all received chars from USB and ESP32, handle complete commands.
+// Each source has its own parser, so their chars never colide
 static void read_commands(uint32_t now)
 {
     char c;
@@ -299,6 +302,11 @@ static void read_commands(uint32_t now)
 
     while (uart_getc(&c)) {
         if (cmd_feed(&s_parser, c, &cmd)) {
+            handle_command(&cmd, now);
+        }
+    }
+    while (link_getc(&c)) {
+        if (cmd_feed(&s_link_parser, c, &cmd)) {
             handle_command(&cmd, now);
         }
     }
@@ -429,65 +437,14 @@ static void gyro_update(uint32_t now)
         heading_update(&s_heading, gz, dt);
     }
 }
-/*
-
-
-
-
-
-
-*/
-// ---- TEST: USER_BUTTON -> drive straight 1 m, then stop
-#define TEST_RPM 100.0f
-#define TEST_DIST_MM 1000.0f
-#define WHEEL_DIAMETER_MM 65.0f // MEASURE your wheel!
-
-static void button_test(uint32_t now, uint32_t dt_ms)
-{
-    static bool was_pressed = false;
-    static bool running = false;
-    static float dist_mm = 0.0f;
-
-    const bool pressed = (GPIOC->IDR & (1UL << 13U)) == 0U; // pressed = 0 V
-
-    if (pressed && !was_pressed && (s_state == ROBOT_IDLE)) {
-        turn_start(90.0f);
-    }
-    was_pressed = pressed;
-
-    if (!running) {
-        return;
-    }
-    if (s_state != ROBOT_DRIVE) {
-        running = false; // stopped by obstacle, fault or command s
-        return;
-    }
-
-    s_last_cmd_ms = now; // no cable = no commands: keep the fail-safe quiet
-
-    // distance += revolutions per second * time * wheel circumference
-    const float rpm = (float)(encoder_get_rpm(ENC_LEFT) + encoder_get_rpm(ENC_RIGHT)) / 2.0f;
-    dist_mm += (rpm / 60.0f) * ((float)dt_ms / 1000.0f) * (3.14159f * WHEEL_DIAMETER_MM);
-
-    if (dist_mm >= TEST_DIST_MM) {
-        running = false;
-        change_state(ROBOT_IDLE, "button test: 1 m done");
-    }
-}
-/*
-
-
-
-
-
-
-*/
 
 void robot_init(void)
 {
     motor_init();
     encoder_init();
     cmd_init(&s_parser);
+    cmd_init(&s_link_parser);
+    link_init();
     stop_all();
     s_state = ROBOT_IDLE;
     s_last_cmd_ms = millis();
@@ -519,7 +476,6 @@ bool robot_update(uint32_t now)
     last = now;
 
     battery_check(dt_ms);
-    button_test(now, dt_ms);
     turn_step(now);
 
     switch (s_state) {

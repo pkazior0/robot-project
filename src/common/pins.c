@@ -142,11 +142,28 @@ const gpio_cfg_t I2C_SDA = { .port = GPIOB,
                              .pull = GPIO_PULL_NONE,
                              .af = 4U };
 
+// LINK to ESP32: USART1
+const gpio_cfg_t LINK_TX = { .port = GPIOA,
+                             .pin = 9U,
+                             .mode = GPIO_MODE_AF,
+                             .otype = GPIO_OTYPE_PUSH_PULL,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_NONE,
+                             .af = 7U };
+
+const gpio_cfg_t LINK_RX = { .port = GPIOA,
+                             .pin = 10U,
+                             .mode = GPIO_MODE_AF,
+                             .otype = GPIO_OTYPE_PUSH_PULL,
+                             .speed = GPIO_SPEED_LOW,
+                             .pull = GPIO_PULL_UP, // important when ESP disconnected
+                             .af = 7U };
+
 // list of pins to initialize
 static const gpio_cfg_t *const s_all_pins[] = {
-    &PIN_LED,       &UART2_TX,  &UART2_RX,  &MOT_L_PWM, &MOT_R_PWM, &MOT_L_IN1,
-    &MOT_L_IN2,     &MOT_R_IN3, &MOT_R_IN4, &ENC_L,     &ENC_R,     &USER_BUTTON,
-    &BATTERY_CHECK, &US_TRIG,   &US_ECHO,   &I2C_SCL,   &I2C_SDA
+    &PIN_LED,   &UART2_TX,  &UART2_RX, &MOT_L_PWM, &MOT_R_PWM,   &MOT_L_IN1,     &MOT_L_IN2,
+    &MOT_R_IN3, &MOT_R_IN4, &ENC_L,    &ENC_R,     &USER_BUTTON, &BATTERY_CHECK, &US_TRIG,
+    &US_ECHO,   &I2C_SCL,   &I2C_SDA,  &LINK_TX,   &LINK_RX
 };
 
 void gpio_init(void)
