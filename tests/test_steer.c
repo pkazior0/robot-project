@@ -51,7 +51,7 @@ static void test_turn_far_right_is_max_speed_backwards(void)
 
 static void test_turn_middle_is_proportional(void)
 {
-    // 30 deg left: 1.5 * 30 = 45 rpm (between MIN and MAX)
+    // 30 deg left: 1.2 * 30 = 36 rpm (between MIN and MAX)
     TEST_ASSERT_FLOAT_WITHIN(0.001f, TURN_KP * 30.0f, turn_speed(30.0f, 0.0f));
 }
 
