@@ -1,17 +1,149 @@
 #include <Arduino.h>
+#include <WebServer.h>
+#include <WiFi.h>
 
-// Test bridge: PC (USB, Serial) <-> STM32 (Serial2: GPIO16 = RX, GPIO17 = TX)
-// Everything typed in the monitor goes to the STM32, everything from the STM32 comes back.
+// ESP32 = WiFi access point + web page (R"rawliteral(...)rawliteral"):, const)
+// The phone connects directly to the robot:
+// WiFi "robot", password "robot1234", page http://192.168.4.1
+// Buttons on the page -> "v <l> <r>" / "s" to the STM32 over Serial2.
+
+static const char *AP_SSID = "robot";
+static const char *AP_PASS = "robot1234"; // at least 8 chars
+
+static const int STM32_RX_PIN = 16; // ESP32 RX <- STM32 PA9 (TX)
+static const int STM32_TX_PIN = 17; // ESP32 TX -> STM32 PA10 (RX)
+static const int RPM_LIMIT = 200; // the same as CMD_RPM_LIMIT in the STM32
+
+WebServer server(80);
+
+// The whole web page (HTML + JavaScript) stored in flash
+// !!!!!writen by Claude to test
+static const char PAGE[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Robot</title>
+<style>
+  body { font-family: sans-serif; text-align: center; background: #222; color: #eee;
+         user-select: none; -webkit-user-select: none; touch-action: none; }
+  .pad { display: grid; grid-template-columns: repeat(3, 90px); gap: 10px;
+         justify-content: center; margin-top: 30px; }
+  button { height: 90px; font-size: 32px; border: none; border-radius: 12px;
+           background: #444; color: #eee; }
+  button:active { background: #2a7; }
+  #stop { background: #a33; }
+</style>
+</head>
+<body>
+  <h2>Robot</h2>
+  <div>Speed: <span id="val">100</span> rpm</div>
+  <input id="spd" type="range" min="40" max="150" value="100"
+         oninput="document.getElementById('val').innerText = this.value">
+
+  <div class="pad">
+    <div></div><button id="fwd">&#9650;</button><div></div>
+    <button id="left">&#9664;</button><button id="stop">&#9632;</button><button id="right">&#9654;</button>
+    <div></div><button id="back">&#9660;</button><div></div>
+  </div>
+
+<script>
+  let timer = null;
+
+  // one command to the robot: wheel speeds in rpm
+  function send(l, r) {
+    fetch('/cmd?l=' + l + '&r=' + r).catch(() => {});
+  }
+
+  // button pressed: send the command now and then every 150 ms
+  function start(dl, dr) {
+    const v = Number(document.getElementById('spd').value);
+    const l = Math.round(dl * v);
+    const r = Math.round(dr * v);
+    stopTimer();
+    send(l, r);
+    timer = setInterval(() => send(l, r), 150);
+  }
+
+  // button released: stop sending and stop the robot
+  function stop() {
+    stopTimer();
+    fetch('/stop').catch(() => {});
+  }
+
+  function stopTimer() {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  // dl, dr: direction of the left and right wheel (turn in place at half speed)
+  const buttons = { fwd: [1, 1], back: [-1, -1], left: [-0.5, 0.5], right: [0.5, -0.5] };
+  for (const id in buttons) {
+    const b = document.getElementById(id);
+    b.addEventListener('pointerdown', () => start(buttons[id][0], buttons[id][1]));
+    b.addEventListener('pointerup', stop);
+    b.addEventListener('pointerleave', stop);
+    b.addEventListener('pointercancel', stop);
+  }
+  document.getElementById('stop').addEventListener('pointerdown', stop);
+</script>
+</body>
+</html>
+)rawliteral";
+
+// "/" -> the page
+static void handle_root()
+{
+    server.send_P(200, "text/html", PAGE);
+}
+
+// "/cmd?l=100&r=100" -> "v 100 100" to the STM32
+static void handle_cmd()
+{
+    int l = server.arg("l").toInt();
+    int r = server.arg("r").toInt();
+
+    // never send more than the STM32 accepts
+    l = constrain(l, -RPM_LIMIT, RPM_LIMIT);
+    r = constrain(r, -RPM_LIMIT, RPM_LIMIT);
+
+    Serial2.printf("v %d %d\n", l, r);
+    server.send(200, "text/plain", "ok");
+}
+
+// "/stop" -> "s" to the STM32
+static void handle_stop()
+{
+    Serial2.print("s\n");
+    server.send(200, "text/plain", "ok");
+}
 
 void setup()
 {
-    Serial.begin(115200);
-    Serial2.begin(115200, SERIAL_8N1, 16, 17);
-    Serial.println("ESP32 bridge ready");
+    Serial.begin(115200); // USB: debug
+    Serial2.begin(115200, SERIAL_8N1, STM32_RX_PIN, STM32_TX_PIN);
+
+    WiFi.softAP(AP_SSID, AP_PASS, 6); // channel 6, ESP32 is access point 192.168.4.1
+    WiFi.setTxPower(WIFI_POWER_19_5dBm); // maximum transmit power
+    WiFi.setSleep(false); // no power saving: faster answers  
+    Serial.print("WiFi \"");
+    Serial.print(AP_SSID);
+    Serial.print("\", page: http://");
+    Serial.println(WiFi.softAPIP());
+
+    server.on("/", handle_root);
+    server.on("/cmd", handle_cmd);
+    server.on("/stop", handle_stop);
+    server.begin();
 }
 
 void loop()
 {
+    server.handleClient(); // answer requests from the phone
+
+    // keep the USB bridge: type commands in the monitor, see STM32 answers
     while (Serial.available() > 0) {
         Serial2.write(Serial.read());
     }
