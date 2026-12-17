@@ -10,7 +10,7 @@
 static const char *AP_SSID = "robot";
 static const char *AP_PASS = "robot1234"; // at least 8 chars
 
-static const int STM32_RX_PIN = 16 // ESP32 RX <- STM32 PA9 (TX)
+static const int STM32_RX_PIN = 16; // ESP32 RX <- STM32 PA9 (TX)
 static const int STM32_TX_PIN = 17; // ESP32 TX -> STM32 PA10 (RX)
 static const int RPM_LIMIT = 200; // the same as CMD_RPM_LIMIT in the STM32
 
