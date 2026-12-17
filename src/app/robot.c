@@ -85,6 +85,10 @@ static uint32_t s_turn_start_ms = 0U; // for the timeout
 static uint32_t s_bat_mv = 0U; // last battery voltage
 static uint32_t s_bat_low_ms = 0U; // how long the battery has been too low
 
+// Telemetry to the ESP32
+#define TELEMETRY_MS 200U // one line every 200 ms
+static const char *s_last_reason = "start"; // why the state changed last time
+
 // Name of a state for the log
 static const char *state_name(robot_state_t state)
 {
@@ -126,6 +130,7 @@ static void change_state(robot_state_t new_state, const char *reason)
     uart_puts(")\r\n");
 
     s_state = new_state;
+    s_last_reason = reason; // for the telemetry
 
     if ((new_state == ROBOT_IDLE) || (new_state == ROBOT_FAULT)) {
         stop_all(); // entering IDLE or FAULT: motors always off
@@ -461,6 +466,35 @@ void robot_init(void)
     }
 }
 
+// Send the robot state to the ESP32 every 200 ms
+// T,<battmV>,<state>,<obstacle cm>,<heading deg>,<rpm left>,<rpm right>,<last reason>
+// e.g. "T,7650,DRIVE,42,93,100,98,command v"
+static void send_telemetry(uint32_t now)
+{
+    static uint32_t last = 0U;
+
+    if ((now - last) < TELEMETRY_MS) {
+        return;
+    }
+    last = now;
+
+    link_puts("T,");
+    link_put_u32(s_bat_mv);
+    link_putc(',');
+    link_puts(state_name(s_state));
+    link_putc(',');
+    link_put_u32(ultrasonic_get_cm());
+    link_putc(',');
+    link_put_i32((int32_t)heading_get_deg(&s_heading));
+    link_putc(',');
+    link_put_u32(encoder_get_rpm(ENC_LEFT));
+    link_putc(',');
+    link_put_u32(encoder_get_rpm(ENC_RIGHT));
+    link_putc(',');
+    link_puts(s_last_reason);
+    link_putc('\n');
+}
+
 bool robot_update(uint32_t now)
 {
     static uint32_t last = 0U; // time of the previous control step
@@ -468,6 +502,7 @@ bool robot_update(uint32_t now)
     read_commands(now);
     ultrasonic_update(now);
     gyro_update(now);
+    send_telemetry(now); // it lasts ca. 3 ms here !!!
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step

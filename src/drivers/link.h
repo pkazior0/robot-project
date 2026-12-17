@@ -9,5 +9,7 @@ void link_init(void);
 void link_putc(char c);
 void link_puts(const char *s);
 bool link_getc(char *c);
+void link_put_u32(uint32_t value);
+void link_put_i32(int32_t value);
 
 #endif /* LINK_H */
