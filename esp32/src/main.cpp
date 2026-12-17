@@ -16,8 +16,13 @@ static const int RPM_LIMIT = 200; // the same as CMD_RPM_LIMIT in the STM32
 
 WebServer server(80);
 
+// telemetry from STM32
+static String s_line = ""; // chars from the STM32, until '\n'
+static String s_telemetry = ""; // the last full telemetry line
+static unsigned long s_telemetry_ms = 0; // when it came
+
 // The whole web page (HTML + JavaScript) stored in flash
-// !!!!!writen by Claude to test
+// !!!!!writen by CLAUDE
 static const char PAGE[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -31,6 +36,8 @@ static const char PAGE[] PROGMEM = R"rawliteral(
          justify-content: center; margin-top: 30px; }
   button { height: 90px; font-size: 32px; border: none; border-radius: 12px;
            background: #444; color: #eee; }
+  .telem { margin: 15px auto; padding: 10px; width: 290px; text-align: left;
+           background: #333; border-radius: 12px; line-height: 1.6; }
   button:active { background: #2a7; }
   #stop { background: #a33; }
 </style>
@@ -40,6 +47,15 @@ static const char PAGE[] PROGMEM = R"rawliteral(
   <div>Speed: <span id="val">100</span> rpm</div>
   <input id="spd" type="range" min="40" max="150" value="100"
          oninput="document.getElementById('val').innerText = this.value">
+
+  <div class="telem">
+    <div>Battery: <b id="bat">-</b> V</div>
+    <div>State: <b id="state">-</b></div>
+    <div>Reason: <b id="reason">-</b></div>
+    <div>Distance: <b id="dist">-</b> cm</div>
+    <div>Heading: <b id="head">-</b>&deg;</div>
+    <div>Wheels: <b id="rpm">-</b> rpm</div>
+  </div>
 
   <div class="pad">
     <div></div><button id="fwd">&#9650;</button><div></div>
@@ -88,6 +104,36 @@ static const char PAGE[] PROGMEM = R"rawliteral(
     b.addEventListener('pointercancel', stop);
   }
   document.getElementById('stop').addEventListener('pointerdown', stop);
+
+    // show one value on the page
+  function show(id, text) {
+    document.getElementById(id).innerText = text;
+  }
+
+  // ask the ESP32 every 300 ms for the last line from the robot
+  function readTelemetry() {
+    fetch('/telemetry')
+      .then(response => response.text())
+      .then(text => {
+        // "T,7650,DRIVE,42,93,100,98,command v" -> parts[0] = "T", parts[1] = "7650", ...
+        const parts = text.split(',');
+        if (parts.length < 8) {
+          show('state', 'no data'); // the STM32 does not answer
+          return;
+        }
+        show('bat', (Number(parts[1]) / 1000).toFixed(2)); // mV -> V, 2 decimals
+        show('state', parts[2]);
+        show('dist', parts[3] === '0' ? '-' : parts[3]); // 0 = no measurement
+        show('head', parts[4]);
+        show('rpm', parts[5] + ' / ' + parts[6]);
+        show('reason', parts[7]);
+
+        // FAULT in red, so you see it at once
+        document.getElementById('state').style.color = (parts[2] === 'FAULT') ? '#f55' : '#eee';
+      })
+      .catch(() => show('state', 'no WiFi'));
+  }
+  setInterval(readTelemetry, 300);
 </script>
 </body>
 </html>
@@ -120,6 +166,17 @@ static void handle_stop()
     server.send(200, "text/plain", "ok");
 }
 
+// "/telemetry" -> the last line from the STM32, splited by commas
+static void handle_telemetry()
+{
+    // timeout 1s
+    if ((millis() - s_telemetry_ms) > 1000) {
+        server.send(200, "text/plain", "");
+        return;
+    }
+    server.send(200, "text/plain", s_telemetry);
+}
+
 void setup()
 {
     Serial.begin(115200); // USB: debug
@@ -136,6 +193,7 @@ void setup()
     server.on("/", handle_root);
     server.on("/cmd", handle_cmd);
     server.on("/stop", handle_stop);
+    server.on("/telemetry", handle_telemetry);
     server.begin();
 }
 
@@ -143,11 +201,24 @@ void loop()
 {
     server.handleClient(); // answer requests from the phone
 
-    // keep the USB bridge: type commands in the monitor, see STM32 answers
-    while (Serial.available() > 0) {
-        Serial2.write(Serial.read());
-    }
+    // read the STM32 line by line
     while (Serial2.available() > 0) {
-        Serial.write(Serial2.read());
+        char c = (char)Serial2.read();
+
+        if (c == '\n') {
+            if (s_line.startsWith("T,")) {
+                s_telemetry = s_line; // move new data
+                s_telemetry_ms = millis();
+            } else {
+                Serial.println(s_line); // if not "T," print on UART
+            }
+            s_line = "";
+        } else if (c != '\r') {
+            s_line += c; // add the char to the line
+        }
+
+        if (s_line.length() > 100) {
+            s_line = ""; // line too long
+        }
     }
 }

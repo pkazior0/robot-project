@@ -75,3 +75,33 @@ void link_puts(const char *s)
         s++;
     }
 }
+
+// The same as uart_put_u32: number -> text
+void link_put_u32(uint32_t value)
+{
+    char buf[10];
+    uint32_t n = 0U;
+
+    // 123 -> '3', '2', '1'
+    do {
+        buf[n] = (char)('0' + (value % 10U));
+        n++;
+        value /= 10U;
+    } while (value != 0U);
+
+    // send in reverse: '1', '2', '3'
+    while (n > 0U) {
+        n--;
+        link_putc(buf[n]);
+    }
+}
+
+// First send "-" if number is negative, then number without sign
+void link_put_i32(int32_t value)
+{
+    if (value < 0) {
+        link_putc('-');
+        value = -value;
+    }
+    link_put_u32((uint32_t)value);
+}
