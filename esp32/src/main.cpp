@@ -38,6 +38,7 @@ static const char PAGE[] PROGMEM = R"rawliteral(
            background: #444; color: #eee; }
   .telem { margin: 15px auto; padding: 10px; width: 290px; text-align: left;
            background: #333; border-radius: 12px; line-height: 1.6; }
+  .wide { width: 290px; height: 60px; font-size: 20px; margin-top: 20px; }
   button:active { background: #2a7; }
   #stop { background: #a33; }
 </style>
@@ -62,6 +63,8 @@ static const char PAGE[] PROGMEM = R"rawliteral(
     <button id="left">&#9664;</button><button id="stop">&#9632;</button><button id="right">&#9654;</button>
     <div></div><button id="back">&#9660;</button><div></div>
   </div>
+
+  <button id="reset" class="wide">Reset fault</button>
 
 <script>
   let timer = null;
@@ -104,6 +107,7 @@ static const char PAGE[] PROGMEM = R"rawliteral(
     b.addEventListener('pointercancel', stop);
   }
   document.getElementById('stop').addEventListener('pointerdown', stop);
+  document.getElementById('reset').addEventListener('click', () => fetch('/reset').catch(() => {}));
 
     // show one value on the page
   function show(id, text) {
@@ -166,6 +170,13 @@ static void handle_stop()
     server.send(200, "text/plain", "ok");
 }
 
+// "/reset" -> "r" to the STM32
+static void handle_reset()
+{
+    Serial2.print("r\n");
+    server.send(200, "text/plain", "ok");
+}
+
 // "/telemetry" -> the last line from the STM32, splited by commas
 static void handle_telemetry()
 {
@@ -193,6 +204,7 @@ void setup()
     server.on("/", handle_root);
     server.on("/cmd", handle_cmd);
     server.on("/stop", handle_stop);
+    server.on("/reset", handle_reset);
     server.on("/telemetry", handle_telemetry);
     server.begin();
 }

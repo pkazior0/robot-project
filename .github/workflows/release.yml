@@ -26,8 +26,27 @@ jobs:
       - name: Run unit tests on PC
         run: make test
 
+  esp32-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build ESP32 firmware
+        run: pio run -d esp32
+      - name: Keep the ESP32 file for the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-firmware
+          path: esp32/.pio/build/esp32dev/firmware.bin
+
   release:
-    needs: unit-tests # no release if the tests fail
+    needs: [unit-tests, esp32-build] # no release if tests or the ESP32 build fail
     runs-on: ubuntu-latest
     container:
       image: pkazior0/stm32l476rg:latest
@@ -45,11 +64,18 @@ jobs:
       - name: Build firmware
         run: make all
 
+      - name: Get the ESP32 file
+        uses: actions/download-artifact@v4
+        with:
+          name: esp32-firmware
+          path: esp32-build
+
       - name: Name files with the version
         run: |
           mkdir -p release
           cp build/robot.elf release/robot-${{ github.ref_name }}.elf
           cp build/robot.bin release/robot-${{ github.ref_name }}.bin
+          cp esp32-build/firmware.bin release/robot-esp32-${{ github.ref_name }}.bin
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
