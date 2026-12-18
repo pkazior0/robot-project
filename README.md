@@ -73,7 +73,7 @@ The STM32 sends telemetry every 200 ms, the page shows it.
 
 <div align="center">
 
-  <img src="docs/web_ui.png" alt="web page" height="400px" />
+  <img src="docs/web_page.PNG" alt="web page" height="400px" />
 
 </div>
 
