@@ -503,7 +503,7 @@ bool robot_update(uint32_t now)
     read_commands(now);
     ultrasonic_update(now);
     gyro_update(now);
-    send_telemetry(now); // it lasts ca. 3 ms here !!!
+    send_telemetry(now);
 
     if ((now - last) < CONTROL_MS) {
         return false; // not yet time for the next control step

@@ -118,6 +118,6 @@ Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `ST
 - [x] Turning heading
 - [x] Obstacle sensor HC-SR04, battery monitor, square demo
 - [x] STM32 ↔ ESP32 UART link, ESP32 web control and live telemetry, ESP32 build in CI/CD
-- [ ] Link checksum (corrupted lines rejected), UART with DMA
+- [x] Link checksum (corrupted lines rejected), UART with DMA
 - [ ] ESP32: FreeRTOS tasks, MQTT
 - [ ] Dashboard: Mosquitto, InfluxDB, Grafana

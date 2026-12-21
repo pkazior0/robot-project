@@ -12,8 +12,13 @@ static volatile char s_rx_buf[LINK_BUF_SIZE];
 static volatile uint32_t s_write = 0U;
 static volatile uint32_t s_read = 0U;
 
-// Transmit checksum: XOR of all chars sent since link_line_start()
-static uint8_t s_tx_sum = 0U;
+// Transmit with DMA, link_putc only writes into this buffer
+// link_line_end() starts the DMA
+#define LINK_TX_SIZE 96U
+
+static char s_tx_buf[LINK_TX_SIZE];
+static uint32_t s_tx_len = 0U; // chars in the buffer
+static uint8_t s_tx_sum = 0U; // checksum: XOR of all chars since link_line_start()
 
 void link_init(void)
 {
@@ -28,6 +33,14 @@ void link_init(void)
     USART1->BRR = ((SystemCoreClock + 115200U / 2U) / 115200U);
     USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE | USART_CR1_RXNEIE;
     NVIC_EnableIRQ(USART1_IRQn);
+
+    // DMA1 channel 4, request 2 = (0010) in DMA1_CSELR
+    RCC->AHB1ENR |= RCC_AHB1ENR_DMA1EN;
+    DMA1_CSELR->CSELR &= ~DMA_CSELR_C4S;
+    DMA1_CSELR->CSELR |= (2U << DMA_CSELR_C4S_Pos);
+    DMA1_Channel4->CPAR = (uint32_t)&USART1->TDR; // palce where DMA writes
+
+    USART1->CR3 |= USART_CR3_DMAT; // USART1 asks the DMA for the next char
 }
 
 void USART1_IRQHandler(void)
@@ -66,11 +79,20 @@ bool link_getc(char *c)
     return true;
 }
 
+// check DMA still sending
+static bool tx_busy(void)
+{
+    return ((DMA1_Channel4->CCR & DMA_CCR_EN) != 0U) && (DMA1_Channel4->CNDTR != 0U);
+}
+
+// Add one char to the line
 void link_putc(char c)
 {
-    while ((USART1->ISR & USART_ISR_TXE) == 0U) { }
-    USART1->TDR = (uint8_t)c;
-    s_tx_sum = s_tx_sum ^ (uint8_t)c; // every char sent goes into the checksum
+    if (s_tx_len < LINK_TX_SIZE) {
+        s_tx_buf[s_tx_len] = c;
+        s_tx_len++;
+    }
+    s_tx_sum = s_tx_sum ^ (uint8_t)c; // every char goes into the checksum
 }
 
 void link_puts(const char *s)
@@ -113,7 +135,11 @@ void link_put_i32(int32_t value)
 
 void link_line_start(void)
 {
-    s_tx_sum = 0U; // a new line: the checksum starts from 0
+    // the buffer is still being sent
+    while (tx_busy()) { }
+
+    s_tx_len = 0U; // a new line starts
+    s_tx_sum = 0U; // checksum too
 }
 
 void link_line_end(void)
@@ -126,4 +152,10 @@ void link_line_end(void)
     link_putc(first);
     link_putc(second);
     link_putc('\n');
+    // start DMA: from s_tx_buf, s_tx_len chars, to USART1->TDR
+    DMA1_Channel4->CCR = 0U; // channel off
+    DMA1->IFCR = DMA_IFCR_CGIF4; // clear old flags
+    DMA1_Channel4->CMAR = (uint32_t)s_tx_buf; // our buffer
+    DMA1_Channel4->CNDTR = s_tx_len; // how many chars
+    DMA1_Channel4->CCR = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_EN; // next char, memory -> USART
 }
