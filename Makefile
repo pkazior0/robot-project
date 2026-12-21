@@ -101,13 +101,15 @@ test:
 	@mkdir -p build/test
 	$(TEST_CC) -std=c11 -I tests/unity -c tests/unity/unity.c -o build/test/unity.o
 	$(TEST_CC) $(TEST_FLAGS) tests/test_pid.c src/app/pid.c build/test/unity.o -o build/test/test_pid
-	$(TEST_CC) $(TEST_FLAGS) tests/test_cmd.c src/app/cmd.c build/test/unity.o -o build/test/test_cmd
+	$(TEST_CC) $(TEST_FLAGS) tests/test_cmd.c src/app/cmd.c src/app/checksum.c build/test/unity.o -o build/test/test_cmd
 	$(TEST_CC) $(TEST_FLAGS) tests/test_heading.c src/app/heading.c build/test/unity.o -o build/test/test_heading
 	$(TEST_CC) $(TEST_FLAGS) tests/test_steer.c src/app/steer.c build/test/unity.o -o build/test/test_steer
+	$(TEST_CC) $(TEST_FLAGS) tests/test_checksum.c src/app/checksum.c build/test/unity.o -o build/test/test_checksum
 	./build/test/test_pid
 	./build/test/test_cmd
 	./build/test/test_heading
 	./build/test/test_steer
+	./build/test/test_checksum
 
 -include $(OBJS:.o=.d)
 

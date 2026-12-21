@@ -1,10 +1,18 @@
 #include "cmd.h"
+#include "checksum.h"
 
 void cmd_init(cmd_parser_t *p)
 {
     p->len = 0U;
     p->overflow = false;
     p->line[0] = '\0';
+    p->need_checksum = false;
+}
+
+void cmd_init_checksum(cmd_parser_t *p)
+{
+    cmd_init(p);
+    p->need_checksum = true;
 }
 
 // Reads a number from the text, starting at position *i.
@@ -173,6 +181,15 @@ bool cmd_feed(cmd_parser_t *p, char c, cmd_t *out)
         }
         if (len == 0U) {
             return false; // empty line (e.g. '\n' after '\r'): ignore
+        }
+
+        // link from the ESP32: wrong or missing checksum = the line was damaged
+        if (p->need_checksum && !checksum_check(p->line)) {
+            out->type = CMD_INVALID;
+            out->l_rpm = 0;
+            out->r_rpm = 0;
+            out->angle = 0;
+            return true;
         }
 
         *out = parse_line(p->line);

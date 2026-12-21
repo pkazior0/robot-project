@@ -207,6 +207,32 @@ static void test_turn_two_numbers_invalid(void)
     TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
 }
 
+// checksum (link from the ESP32)
+static void test_checksum_line_accepted(void)
+{
+    cmd_t cmd;
+    cmd_init_checksum(&parser);
+    TEST_ASSERT_TRUE(feed_str("v 100*67\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_SPEED, cmd.type);
+    TEST_ASSERT_EQUAL_INT32(100, cmd.l_rpm);
+}
+
+static void test_checksum_wrong_rejected(void)
+{
+    cmd_t cmd;
+    cmd_init_checksum(&parser);
+    TEST_ASSERT_TRUE(feed_str("v 100*00\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
+static void test_checksum_missing_rejected(void)
+{
+    cmd_t cmd;
+    cmd_init_checksum(&parser);
+    TEST_ASSERT_TRUE(feed_str("v 100\n", &cmd));
+    TEST_ASSERT_EQUAL(CMD_INVALID, cmd.type);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -234,6 +260,10 @@ int main(void)
     RUN_TEST(test_turn_without_number);
     RUN_TEST(test_turn_out_of_range);
     RUN_TEST(test_turn_two_numbers_invalid);
+
+    RUN_TEST(test_checksum_line_accepted);
+    RUN_TEST(test_checksum_wrong_rejected);
+    RUN_TEST(test_checksum_missing_rejected);
 
     return UNITY_END();
 }

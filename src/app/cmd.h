@@ -37,9 +37,11 @@ typedef struct {
     char line[CMD_LINE_MAX + 1U]; // + 1 for '\0'
     uint32_t len;
     bool overflow; // ignore it
+    bool need_checksum; // true: every line must end with "*XX"
 } cmd_parser_t;
 
 void cmd_init(cmd_parser_t *p);
+void cmd_init_checksum(cmd_parser_t *p);
 bool cmd_feed(cmd_parser_t *p, char c, cmd_t *out);
 
 #endif /* CMD_H */

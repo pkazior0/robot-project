@@ -448,7 +448,7 @@ void robot_init(void)
     motor_init();
     encoder_init();
     cmd_init(&s_parser);
-    cmd_init(&s_link_parser);
+    cmd_init_checksum(&s_link_parser); // lines from the ESP32 must have a checksum
     link_init();
     stop_all();
     s_state = ROBOT_IDLE;
@@ -478,6 +478,7 @@ static void send_telemetry(uint32_t now)
     }
     last = now;
 
+    link_line_start();
     link_puts("T,");
     link_put_u32(s_bat_mv);
     link_putc(',');
@@ -492,7 +493,7 @@ static void send_telemetry(uint32_t now)
     link_put_u32(encoder_get_rpm(ENC_RIGHT));
     link_putc(',');
     link_puts(s_last_reason);
-    link_putc('\n');
+    link_line_end(); // "*XX\n"
 }
 
 bool robot_update(uint32_t now)
