@@ -1,4 +1,5 @@
 #include "link.h"
+#include "checksum.h"
 
 // USART1 = link to ESP32, 115200 8N1
 // PA9 = TX -> ESP32 RX, PA10 = RX <- ESP32 TX, common GND
@@ -10,6 +11,9 @@
 static volatile char s_rx_buf[LINK_BUF_SIZE];
 static volatile uint32_t s_write = 0U;
 static volatile uint32_t s_read = 0U;
+
+// Transmit checksum: XOR of all chars sent since link_line_start()
+static uint8_t s_tx_sum = 0U;
 
 void link_init(void)
 {
@@ -66,6 +70,7 @@ void link_putc(char c)
 {
     while ((USART1->ISR & USART_ISR_TXE) == 0U) { }
     USART1->TDR = (uint8_t)c;
+    s_tx_sum = s_tx_sum ^ (uint8_t)c; // every char sent goes into the checksum
 }
 
 void link_puts(const char *s)
@@ -104,4 +109,21 @@ void link_put_i32(int32_t value)
         value = -value;
     }
     link_put_u32((uint32_t)value);
+}
+
+void link_line_start(void)
+{
+    s_tx_sum = 0U; // a new line: the checksum starts from 0
+}
+
+void link_line_end(void)
+{
+    char first;
+    char second;
+    checksum_to_chars(s_tx_sum, &first, &second); // before link_putc changes s_tx_sum
+
+    link_putc('*');
+    link_putc(first);
+    link_putc(second);
+    link_putc('\n');
 }

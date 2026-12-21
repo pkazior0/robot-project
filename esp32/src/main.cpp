@@ -143,6 +143,70 @@ static const char PAGE[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
+// Checksum to STM32
+static uint8_t checksum(const String &text)
+{
+    uint8_t sum = 0;
+    for (unsigned int i = 0; i < text.length(); i++) {
+        sum = sum ^ (uint8_t)text[i];
+    }
+    return sum;
+}
+
+// 0..15 -> '0'..'9', 'A'..'F'
+static char to_hex(uint8_t value)
+{
+    if (value < 10) {
+        return '0' + value;
+    }
+    return 'A' + (value - 10);
+}
+
+// Checksum get chars
+static void to_chars(uint8_t sum, char &first, char &second)
+{
+    first = to_hex(sum >> 4);
+    second = to_hex(sum & 0x0F);
+}
+
+// Send command to STM32 with the checksum
+static void send_to_stm32(const String &text)
+{
+    char first;
+    char second;
+    to_chars(checksum(text), first, second);
+
+    Serial2.print(text);
+    Serial2.print('*');
+    Serial2.print(first);
+    Serial2.print(second);
+    Serial2.print('\n');
+}
+
+// Telemetry "T,...,command v*XX"
+// On success the "*XX" is cut off
+static bool check_line(String &line)
+{
+    int star = line.indexOf('*');
+    if (star < 0) {
+        return false; // no '*'
+    }
+    if ((int)line.length() != star + 3) {
+        return false; // not exactly 2 chars behind the '*'
+    }
+
+    String text = line.substring(0, star); // everything before the '*'
+    char first;
+    char second;
+    to_chars(checksum(text), first, second);
+
+    if ((line[star + 1] != first) || (line[star + 2] != second)) {
+        return false; // damaged line
+    }
+    line = text;
+    return true;
+}
+
 // "/" -> the page
 static void handle_root()
 {
@@ -159,21 +223,21 @@ static void handle_cmd()
     l = constrain(l, -RPM_LIMIT, RPM_LIMIT);
     r = constrain(r, -RPM_LIMIT, RPM_LIMIT);
 
-    Serial2.printf("v %d %d\n", l, r);
+    send_to_stm32("v " + String(l) + " " + String(r));
     server.send(200, "text/plain", "ok");
 }
 
 // "/stop" -> "s" to the STM32
 static void handle_stop()
 {
-    Serial2.print("s\n");
+    send_to_stm32("s");
     server.send(200, "text/plain", "ok");
 }
 
 // "/reset" -> "r" to the STM32
 static void handle_reset()
 {
-    Serial2.print("r\n");
+    send_to_stm32("r");
     server.send(200, "text/plain", "ok");
 }
 
@@ -207,6 +271,10 @@ void setup()
     server.on("/reset", handle_reset);
     server.on("/telemetry", handle_telemetry);
     server.begin();
+
+    // check program left setup
+    pinMode(2, OUTPUT);
+    digitalWrite(2, HIGH); // LED on = setup finished, WiFi started
 }
 
 void loop()
@@ -219,8 +287,12 @@ void loop()
 
         if (c == '\n') {
             if (s_line.startsWith("T,")) {
-                s_telemetry = s_line; // move new data
-                s_telemetry_ms = millis();
+                if (check_line(s_line)) {
+                    s_telemetry = s_line; // correct: show it on the page
+                    s_telemetry_ms = millis();
+                } else {
+                    Serial.println("bad checksum: " + s_line); // damaged: drop it
+                }
             } else {
                 Serial.println(s_line); // if not "T," print on UART
             }
