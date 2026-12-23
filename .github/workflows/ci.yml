@@ -36,5 +36,7 @@ jobs:
           key: pio-${{ runner.os }}-${{ hashFiles('esp32/platformio.ini') }}
       - name: Install PlatformIO
         run: pip install platformio
+      - name: Use example secrets (no real passwords in CI)
+        run: cp esp32/src/secrets.example.h esp32/src/secrets.h
       - name: Build ESP32 firmware
         run: pio run -d esp32
