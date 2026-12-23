@@ -16,13 +16,13 @@ static const int RPM_LIMIT = 200; // the same as CMD_RPM_LIMIT in the STM32
 
 WebServer server(80);
 
-// telemetry from STM32
-static String s_line = ""; // chars from the STM32, until '\n'
+// Telemetry from STM32, Mutex protected
+static SemaphoreHandle_t s_mutex;
 static String s_telemetry = ""; // the last full telemetry line
 static unsigned long s_telemetry_ms = 0; // when it came
 
 // The whole web page (HTML + JavaScript) stored in flash
-// !!!!!writen by CLAUDE
+// !!!!!writen by AI
 static const char PAGE[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -241,15 +241,71 @@ static void handle_reset()
     server.send(200, "text/plain", "ok");
 }
 
-// "/telemetry" -> the last line from the STM32, splited by commas
+// /telemetry -> the last line from the STM32
 static void handle_telemetry()
 {
-    // timeout 1s
-    if ((millis() - s_telemetry_ms) > 1000) {
-        server.send(200, "text/plain", "");
+    // copy shared data under mutex -> let it go 
+    xSemaphoreTake(s_mutex, portMAX_DELAY); // wait how long it needs
+    String copy = s_telemetry;
+    unsigned long age = millis() - s_telemetry_ms;
+    xSemaphoreGive(s_mutex);
+
+    if (age > 1000) {
+        copy = ""; // nothing for 1s = no connection
+    }
+    server.send(200, "text/plain", copy);
+}
+
+// Line from STM32
+static void handle_line(String &line)
+{
+    if (!line.startsWith("T,")) {
+        Serial.println(line); // no telemetry -> show in the monitor
         return;
     }
-    server.send(200, "text/plain", s_telemetry);
+    if (!check_line(line)) {
+        Serial.println("bad checksum: " + line); // damaged -> drop it
+        return;
+    }
+
+    // correct telemetry -> store it for the page
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    s_telemetry = line;
+    s_telemetry_ms = millis();
+    xSemaphoreGive(s_mutex);
+}
+
+// TASK 1: read STM32 line
+static void task_link(void *param)
+{
+    String line = ""; // chars from STM32 until '\n'
+
+    while (true) {
+        while (Serial2.available() > 0) {
+            char c = (char)Serial2.read();
+
+            if (c == '\n') {
+                handle_line(line);
+                line = "";
+            } else if (c != '\r') {
+                line += c; // add char to the line
+            }
+
+            if (line.length() > 100) {
+                line = ""; // line too long
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(5)); // sleep 5 ms, the other task can work
+    }
+}
+
+// TASK 2: answer the phone
+static void task_web(void *param)
+{
+    while (true) {
+        server.handleClient();
+        vTaskDelay(pdMS_TO_TICKS(2)); // sleep 2 ms
+    }
 }
 
 void setup()
@@ -265,12 +321,18 @@ void setup()
     Serial.print("\", page: http://");
     Serial.println(WiFi.softAPIP());
 
+    s_mutex = xSemaphoreCreateMutex();
+
     server.on("/", handle_root);
     server.on("/cmd", handle_cmd);
     server.on("/stop", handle_stop);
     server.on("/reset", handle_reset);
     server.on("/telemetry", handle_telemetry);
     server.begin();
+
+    // start tasks: function, name, stack size, parameter, priority, handle, core
+    xTaskCreatePinnedToCore(task_link, "link", 4096, NULL, 2, NULL, 1); // more important
+    xTaskCreatePinnedToCore(task_web, "web", 8192, NULL, 1, NULL, 1);
 
     // check program left setup
     pinMode(2, OUTPUT);
@@ -279,30 +341,5 @@ void setup()
 
 void loop()
 {
-    server.handleClient(); // answer requests from the phone
-
-    // read the STM32 line by line
-    while (Serial2.available() > 0) {
-        char c = (char)Serial2.read();
-
-        if (c == '\n') {
-            if (s_line.startsWith("T,")) {
-                if (check_line(s_line)) {
-                    s_telemetry = s_line; // correct: show it on the page
-                    s_telemetry_ms = millis();
-                } else {
-                    Serial.println("bad checksum: " + s_line); // damaged: drop it
-                }
-            } else {
-                Serial.println(s_line); // if not "T," print on UART
-            }
-            s_line = "";
-        } else if (c != '\r') {
-            s_line += c; // add the char to the line
-        }
-
-        if (s_line.length() > 100) {
-            s_line = ""; // line too long
-        }
-    }
+    vTaskDelete(NULL); // everything runs in 2 tasks
 }
