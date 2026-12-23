@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <PubSubClient.h>
+#include "secrets.h"
 
 // ESP32 = WiFi access point + web page (R"rawliteral(...)rawliteral"):, const)
 // The phone connects directly to the robot:
@@ -15,6 +17,10 @@ static const int STM32_TX_PIN = 17; // ESP32 TX -> STM32 PA10 (RX)
 static const int RPM_LIMIT = 200; // the same as CMD_RPM_LIMIT in the STM32
 
 WebServer server(80);
+
+// MQTT telemetry to the PC, no mutex needed
+static WiFiClient s_net;
+static PubSubClient s_mqtt(s_net);
 
 // Telemetry from STM32, Mutex protected
 static SemaphoreHandle_t s_mutex;
@@ -308,12 +314,88 @@ static void task_web(void *param)
     }
 }
 
+// field is looking for subsequent commas
+// n = 0 -> "T", n = 1 -> "7650", n = 2 -> "DRIVE" ...
+static String field(const String &line, int n)
+{
+    int start = 0;
+    for (int i = 0; i < n; i++) {
+        start = line.indexOf(',', start) + 1; // go behind next comma
+        if (start == 0) {
+            return ""; // fewer fields than n
+        }
+    }
+    int end = line.indexOf(',', start);
+    if (end < 0) {
+        end = line.length(); // last field until end
+    }
+    return line.substring(start, end);
+}
+
+// Send telemetry to broker as JSON
+static void publish_telemetry()
+{
+    // copy shared data under the mutex
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    String t = s_telemetry;
+    unsigned long age = millis() - s_telemetry_ms;
+    xSemaphoreGive(s_mutex);
+
+    if ((age > 1000) || (t.length() == 0)) {
+        return; // no fresh data
+    }
+
+    // {"battery_mv":7650,"state":"DRIVE",...}
+    String json = "{";
+    json += "\"battery_mv\":" + field(t, 1) + ",";
+    json += "\"state\":\"" + field(t, 2) + "\",";
+    json += "\"distance_cm\":" + field(t, 3) + ",";
+    json += "\"heading_deg\":" + field(t, 4) + ",";
+    json += "\"rpm_left\":" + field(t, 5) + ",";
+    json += "\"rpm_right\":" + field(t, 6) + ",";
+    json += "\"reason\":\"" + field(t, 7) + "\"";
+    json += "}";
+
+    s_mqtt.publish("robot/telemetry", json.c_str());
+}
+
+// TASK 3: connect to the broker and send telemetry every 500 ms
+static void task_mqtt(void *param)
+{
+    unsigned long last_try = 0;
+
+    while (true) {
+        if (WiFi.status() != WL_CONNECTED) {
+            // not connected to router
+        } else if (!s_mqtt.connected()) {
+            // try to connect again
+            if ((millis() - last_try) > 5000) {
+                last_try = millis();
+                Serial.print("MQTT: connecting, my IP ");
+                Serial.println(WiFi.localIP());
+                if (s_mqtt.connect("robot")) {
+                    Serial.println("MQTT: connected");
+                } else {
+                    Serial.println("MQTT: failed");
+                }
+            }
+        } else {
+            publish_telemetry();
+            s_mqtt.loop(); // keep the connection alive
+        }
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+
 void setup()
 {
     Serial.begin(115200); // USB: debug
     Serial2.begin(115200, SERIAL_8N1, STM32_RX_PIN, STM32_TX_PIN);
 
-    WiFi.softAP(AP_SSID, AP_PASS, 6); // channel 6, ESP32 is access point 192.168.4.1
+    WiFi.mode(WIFI_AP_STA); // network "robot" + connection to router
+    WiFi.softAP(AP_SSID, AP_PASS); // phone -> 192.168.4.1
+    WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS); // home router -> MQTT
+    s_mqtt.setServer(MQTT_HOST, 1883);
     WiFi.setTxPower(WIFI_POWER_19_5dBm); // maximum transmit power
     WiFi.setSleep(false); // no power saving: faster answers  
     Serial.print("WiFi \"");
@@ -333,6 +415,7 @@ void setup()
     // start tasks: function, name, stack size, parameter, priority, handle, core
     xTaskCreatePinnedToCore(task_link, "link", 4096, NULL, 2, NULL, 1); // more important
     xTaskCreatePinnedToCore(task_web, "web", 8192, NULL, 1, NULL, 1);
+    xTaskCreatePinnedToCore(task_mqtt, "mqtt", 6144, NULL, 1, NULL, 1);
 
     // check program left setup
     pinMode(2, OUTPUT);
