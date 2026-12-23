@@ -2,3 +2,4 @@ build
 esp32/.pio/
 esp32/.vscode/
 esp32/.gitignore
+esp32/src/secrets.h

@@ -37,6 +37,8 @@ jobs:
           python-version: "3.12"
       - name: Install PlatformIO
         run: pip install platformio
+      - name: Use example secrets (no real passwords in CI)
+        run: cp esp32/src/secrets.example.h esp32/src/secrets.h
       - name: Build ESP32 firmware
         run: pio run -d esp32
       - name: Keep the ESP32 file for the release job
