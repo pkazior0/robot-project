@@ -20,6 +20,14 @@ services:
       DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: robot-token
     volumes:
       - influxdb-data:/var/lib/influxdb2
+  telegraf:
+    image: telegraf:1.32
+    volumes:
+      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    depends_on:
+      - mosquitto
+      - influxdb
+    restart: unless-stopped
 
 volumes:
   influxdb-data:
