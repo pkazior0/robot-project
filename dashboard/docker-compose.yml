@@ -28,6 +28,18 @@ services:
       - mosquitto
       - influxdb
     restart: unless-stopped
+  grafana:
+    image: grafana/grafana:11.3.0
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - influxdb
 
 volumes:
   influxdb-data:
+  grafana-data:
