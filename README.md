@@ -29,23 +29,6 @@ with unit tests and CI/CD.
   <i>Square demo: 4 × (drive straight 50 cm + turn 90° on the gyro), started with the USER button</i>
 </div>
 
-# Architecture test
-
-```mermaid
-flowchart LR
-    subgraph Robot
-        SENS["MPU6050 (I2C)<br/>HC-SR04<br/>encoders<br/>battery (ADC)"] --> STM32
-        STM32["STM32L476<br/>bare-metal C<br/>control + safety"] -- "PWM" --> L298N["L298N<br/>2 × DC motor"]
-        STM32 -- "UART: telemetry *XX (DMA)" --> ESP32["ESP32<br/>FreeRTOS"]
-        ESP32 -- "UART: commands *XX" --> STM32
-    end
-    PHONE["Phone<br/>web page"] -- "WiFi AP, HTTP" --> ESP32
-    ESP32 -- "MQTT, JSON" --> MOSQ["Mosquitto"]
-    subgraph PC ["PC (Docker Compose)"]
-        MOSQ --> TEL["Telegraf"] --> INFLUX["InfluxDB"] --> GRAF["Grafana"]
-    end
-```
-
 # Architecture
 
 | **Part**                    | **Role**                                                                                     |
@@ -105,7 +88,7 @@ The STM32 sends telemetry every 200 ms, the page shows it.
 - telemetry line: `T,<battery mV>,<state>,<distance cm>,<heading deg>,<rpm L>,<rpm R>,<last reason>`
 
 ```
-cp esp32/src/secrets.example.h esp32/src/secrets.h   # home WiFi + PC address, never committed
+cp esp32/src/secrets.example.h esp32/src/secrets.h    # home WiFi + PC address, never committed
 pio run -d esp32 -t upload                            # build and flash the ESP32
 ```
 
@@ -117,6 +100,7 @@ On the PC everything runs in Docker Compose: **Mosquitto** (MQTT broker) → **T
 
 <div align="center">
   <img src="docs/dashboard.jpg" alt="Grafana dashboard" width="90%" />
+  <br/>
 </div>
 
 ```
@@ -131,10 +115,10 @@ The speed controller was designed from measurements, not from the datasheet (the
 
 | Open-loop PWM → RPM (dead zone ~40 %) | P vs PI on the floor |
 |:---:|:---:|
-| <img src="docs/pwm_open_loop/pwm_rpm_open_loop.png" width="400"/> | <img src="docs/p_vs_pi.png" width="400"/> |
+| <img src="docs/pwm_open_loop/pwm_rpm_open_loop.png" width="400"/> | <img src="docs/p_vs_pi_test.png" width="400"/> |
 
-Problems found and solved on the hardware (flash wait states, PWM too fast for the L298N, 50 Hz noise on a floating
-encoder input, ...) are described in [docs/hardware_debug.md](docs/hardware_debug.md)
+Problems found and solved on the hardware like flash wait states, PWM too fast for the L298N, 50 Hz noise on a floating
+encoder input are described in [docs/hardware_debug.md](docs/hardware_debug.md)
 
 # Safety
 
@@ -157,6 +141,7 @@ make test       # start unit tests
 Debug: VS Code + Cortex-Debug + OpenOCD (`.vscode/launch.json`), SVD file in `STM32_drivers/`
 
 **CI** on every push: clang-format check, cppcheck, STM32 build (own Docker image), unit tests, ESP32 build
+
 **CD** on a `v*` tag: GitHub release with the STM32 (`.elf`, `.bin`) and ESP32 (`.bin`) firmware
 
 # Roadmap
