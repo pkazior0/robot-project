@@ -26,12 +26,12 @@ with unit tests and CI/CD.
 
 # Highlights
 
-- **Whole project built from only had stuff**
-- **Bare-metal STM32L476** at 80 MHz: clock, SysTick, GPIO, USART, TIM PWM, TIM input capture, ADC, I2C, DMA, IWDG on registers
-- **Wheel speed PI** with feed-forward and anti-windup, tuned from measured motor characteristics ([measurements](#measurements))
-- **Gyro heading** (MPU6050): drive straight with a P regulator, turn by a given angle (`t 90`)
+- **Built only from parts already had: every limitation of the hardware was measured and solved in firmware.**
+- **Bare-metal STM32L476** at 80 MHz
+- **Wheel speed PI** tuned from measured motor characteristics
+- **Gyro heading** (MPU6050): drive straight with a P regulator, turn by a given angle
 - **Safety**: watchdog, command fail-safe, stall detection, battery monitor, obstacle stop, state machine IDLE / DRIVE / FAULT
-- **STM32 ↔ ESP32 link**: text protocol with XOR checksum, TX with DMA (CPU time per telemetry line **~3000 µs → 23 µs**, measured with the DWT cycle counter)
+- **STM32 ↔ ESP32 link**: text protocol with XOR checksum, TX with DMA, CPU time per telemetry line **~3000 µs → 23 µs**
 - **ESP32 (FreeRTOS)**: 3 tasks (UART link, web server, MQTT), shared telemetry protected by a mutex
 - **IoT backend** in Docker Compose: Mosquitto → Telegraf → InfluxDB → Grafana
 - **64 unit tests** (Unity) on PC and in CI, cppcheck, clang-format, automatic GitHub releases for both MCUs
