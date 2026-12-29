@@ -8,9 +8,14 @@
 ![STM32](https://img.shields.io/badge/-03234B?style=flat&logo=STMicroelectronics&logoColor=white)
 ![ESP32](https://img.shields.io/badge/-black?style=flat&logo=Espressif&logoColor=#E7352C)
 ![Python](https://img.shields.io/badge/-3670A0?style=flat&logo=python&logoColor=ffdd54)
+![FreeRTOS](https://img.shields.io/badge/FreeRTOS-5A9E3C?style=flat)
+![MQTT](https://img.shields.io/badge/-660066?style=flat&logo=mqtt&logoColor=white)
+![Docker](https://img.shields.io/badge/-2496ED?style=flat&logo=docker&logoColor=white)
+![Grafana](https://img.shields.io/badge/-F46800?style=flat&logo=grafana&logoColor=white)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/pkazior0/robot-project/ci.yml?label=CI&logo=github)](https://github.com/pkazior0/robot-project/actions/workflows/ci.yml)
 [![CD](https://img.shields.io/github/actions/workflow/status/pkazior0/robot-project/release.yml?label=CD&logo=github)](https://github.com/pkazior0/robot-project/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/pkazior0/robot-project?logo=github)](https://github.com/pkazior0/robot-project/releases)
 
 
 Two-wheel differential-drive robot built as an embedded portfolio project.
@@ -18,6 +23,18 @@ Two-wheel differential-drive robot built as an embedded portfolio project.
 gyro heading control and a safety state machine. **ESP32 with FreeRTOS** adds phone control over WiFi
 and MQTT telemetry to a **Grafana dashboard** on the PC. Measured and documented step by step on real hardware,
 with unit tests and CI/CD.
+
+# Highlights
+
+- **Whole project built from only had stuff**
+- **Bare-metal STM32L476** at 80 MHz: clock, SysTick, GPIO, USART, TIM PWM, TIM input capture, ADC, I2C, DMA, IWDG on registers
+- **Wheel speed PI** with feed-forward and anti-windup, tuned from measured motor characteristics ([measurements](#measurements))
+- **Gyro heading** (MPU6050): drive straight with a P regulator, turn by a given angle (`t 90`)
+- **Safety**: watchdog, command fail-safe, stall detection, battery monitor, obstacle stop, state machine IDLE / DRIVE / FAULT
+- **STM32 ↔ ESP32 link**: text protocol with XOR checksum, TX with DMA (CPU time per telemetry line **~3000 µs → 23 µs**, measured with the DWT cycle counter)
+- **ESP32 (FreeRTOS)**: 3 tasks (UART link, web server, MQTT), shared telemetry protected by a mutex
+- **IoT backend** in Docker Compose: Mosquitto → Telegraf → InfluxDB → Grafana
+- **64 unit tests** (Unity) on PC and in CI, cppcheck, clang-format, automatic GitHub releases for both MCUs
 
 <div align="center">
   <img src="docs/robot.jpg" alt="robot" width="55%" />
@@ -48,18 +65,35 @@ The ESP32 sends the same commands as a person on the UART terminal. All checks (
 - (sensors) **MPU6050** gyro (I2C), **HC-SR04** ultrasonic
 - (link) STM32 PA9 (USART1 TX) → ESP32 GPIO16, PA10 (USART1 RX) ← GPIO17, common GND
 
+### STM32 pins
+
+| **Pin**    | **Function**                | **Peripheral**                              |
+|------------|-----------------------------|---------------------------------------------|
+| PA0, PA1   | L298N ENA, ENB (PWM 1 kHz)  | TIM2_CH1, CH2 (AF1)                         |
+| PB0, PB1   | L298N IN1, IN2 (left)       | GPIO output                                 |
+| PB4, PB5   | L298N IN3, IN4 (right)      | GPIO output                                 |
+| PC8, PC9   | encoder left, right         | TIM3_CH3, CH4 input capture (AF2)           |
+| PA8        | HC-SR04 ECHO (5 V tolerant) | TIM1_CH1 input capture, both edges (AF1)    |
+| PB10       | HC-SR04 TRIG                | GPIO output                                 |
+| PB8, PB9   | MPU6050 SCL, SDA            | I2C1, open-drain (AF4)                      |
+| PA4        | battery voltage (divider)   | ADC1_IN9                                    |
+| PA9, PA10  | link to ESP32 TX, RX        | USART1 + DMA1 channel 4 (AF7)               |
+| PA2, PA3   | PC terminal (ST-Link VCP)   | USART2 (AF7)                                |
+| PA5        | LED                         | GPIO output                                 |
+| PC13       | USER button                 | GPIO input                                  |
+
 # Structure
 
-| Directory     | Description                                           |
-| --------------|-------------------------------------------------------|
-| src/common/   | clock, systick, gpio, pins, watchdog                  |
+| Directory     | Description                                            |
+| --------------|--------------------------------------------------------|
+| src/common/   | clock, systick, gpio, pins, watchdog                   |
 | src/drivers/  | uart, link (USART1 + DMA to ESP32), motor (TIM2 PWM), encoder (TIM3 input capture), battery (ADC), I2C and MPU6050, ultrasonic (HC-SR04)    |
-| src/app/      | pid, cmd, robot, heading, steer (pure C)              |
+| src/app/      | pid, cmd, robot, heading, steer, checksum (pure C)     |
 | esp32/        | ESP32 firmware (PlatformIO, Arduino), WiFi access point, web control page, telemetry |
-| tools/        | pwm_plot.py, pid_plot.py                              |
-| docs/         | measurements, plots, decision log, photos, videos     |
-| tests         | Unit tests on PC                                      |
-| dashboard     | Docker Compose: Mosquitto, Telegraf, InfluxDB, Grafana |
+| tools/        | pwm_plot.py, pid_plot.py                               |
+| docs/         | measurements, plots, hardware debugging log, photos    |
+| tests/        | Unit tests on PC                                       |
+| dashboard/    | Docker Compose: Mosquitto, Telegraf, InfluxDB, Grafana |
 
 # List of UART commands to control the robot
 
@@ -73,7 +107,7 @@ The ESP32 sends the same commands as a person on the UART terminal. All checks (
 | `t <deg>`       | turn robot x degrees left                      |
 | `t -<deg>`      | turn robot x degrees right                     |
 
-## ESP32: control from a phone
+# ESP32: control from a phone
 
 The ESP32 is a WiFi access point with a web page. Buttons on the page send the same
 UART commands as the PC (`v <l> <r>`, `s`), the STM32 checks and executes them.
@@ -128,6 +162,7 @@ encoder input are described in [docs/hardware_debug.md](docs/hardware_debug.md)
 - **battery**: below 7 V for 2 s → FAULT, `r` accepted only above 7.1 V
 - **obstacle** (HC-SR04, 15 cm): forward blocked, backwards and turning allowed
 - **turn timeout** (3 s): gyro does not see the turn → stop
+- **link checksum**: damaged line from the ESP32 → rejected (`ERR`)
 
 # Build and tools
 
